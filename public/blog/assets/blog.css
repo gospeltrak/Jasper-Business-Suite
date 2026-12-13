@@ -84,3 +84,89 @@ body.shell{--ink:#10271f;--sub:#42584e;--line:#dce8e1;--brand:#087a55;--brandDar
 .headerRight{display:flex;align-items:center;gap:12px;min-width:0}.headerRight .headerLinks{gap:7px}.headerRight .languageMenu{position:relative;z-index:5;flex:none}.headerRight .languageTrigger{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 8px;width:auto;min-width:49px;height:44px;border:1px solid #d3e5da;border-radius:8px;color:var(--brandDark);font-size:11px;font-weight:750;background:#fff}.headerRight .languageTrigger:hover,.headerRight .languageMenu[open] .languageTrigger{background:#eef8f2;color:var(--brandDark);border-color:#a9d0bb}.headerRight .languageMenu .languages{border-color:#d3e5da;min-width:130px;box-shadow:0 4px 12px #17362712}.headerRight .languageMenu .languages a{color:var(--ink);min-height:42px;display:flex;align-items:center}.headerRight .languageMenu .languages a[aria-current=page]{background:#e6f6ec;color:var(--brandDark)}.headerRight .languageMenu:not([open]) .languages{display:none}.headerRight .languageTrigger:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 @media(max-width:665px){.headerRight{gap:5px}.headerRight .headerLinks{gap:1px}.headerRight .languageTrigger{height:40px;min-width:43px;padding:0 5px;gap:3px}.headerRight .languageTrigger svg{width:15px;height:15px}}
 @media(max-width:355px){.headerRight .languageTrigger{min-width:38px}.headerRight .languageTrigger span{display:none}.headerRight .headerLinks a{padding-inline:5px}}
+
+/* ORVIX editorial: one accent, a true variable type scale, and neutral surfaces. */
+@font-face {
+  font-family: "ORVIX Jakarta";
+  src: url("/blog/assets/jakarta.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+body.shell {
+  --ink:#141619; --sub:#444950; --line:#dfe2e5;
+  --brand:#08764f; --brandDark:#075d40; --wash:#f5f6f7;
+  font-family:"ORVIX Jakarta",system-ui,sans-serif;
+}
+.shell :is(a,button,input,summary):focus-visible { outline:2px solid var(--brand); outline-offset:3px; }
+.headerInner {min-height:64px}
+.brand {font-weight:730; letter-spacing:-.035em}
+.headerLinks a[aria-current=page] {color:var(--ink)}
+.headerLinks a:hover {background:var(--wash)}
+.headerRight .languageTrigger,.headerRight .languageMenu .languages {border-color:var(--line);color:var(--ink);box-shadow:none}
+.headerRight .languageTrigger:hover,.headerRight .languageMenu[open] .languageTrigger,
+.headerRight .languageMenu .languages a[aria-current=page],.headerRight .languageMenu .languages a:hover {background:var(--wash);border-color:var(--line);color:var(--ink)}
+.hub .intro {padding:40px 0 14px}
+.eyebrow,.byline,.postHead .eyebrow,.articleNext .eyebrow {color:var(--sub);font-size:11px;font-weight:630;letter-spacing:.07em}
+.intro h1,.postHead h1 {color:var(--ink);font-weight:660;letter-spacing:-.038em;text-wrap:pretty;line-height:1.16}
+.intro h1 {font-size:clamp(32px,4.5vw,51px);margin-top:8px}
+.intro p:last-child,.postHead p:last-child {color:var(--sub);font-size:16px;line-height:1.65}
+.blogTabs {display:flex;width:100%;gap:24px;border:0;border-bottom:1px solid var(--line);background:transparent;border-radius:0;padding:0;margin:9px 0 18px;flex-wrap:nowrap}
+.blogTabs a,.blogTabs a[aria-current=page],.blogTabs a:not([aria-current]):hover {padding:8px 0;min-height:43px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:var(--sub);font-size:14px;font-weight:560}
+.blogTabs a[aria-current=page] {border-bottom-color:var(--brand);color:var(--ink);font-weight:670}
+.blogTabs a:not([aria-current]):hover {color:var(--ink);border-bottom-color:#a2a7aa}
+.toolbar {border:0;padding:0;align-items:center}
+.search,.quickMenu,.desktopContents,.mobileContents {border-color:var(--line);color:var(--ink);box-shadow:none}
+.search input {font-size:16px}
+.search input::placeholder {color:var(--sub);opacity:1}
+.search button,.quickMenu summary:hover,.mobileContents summary:hover,
+.documentList a:hover,.documentList a[aria-current=page],.desktopContents a:hover,.mobileContents nav a:hover {background:var(--wash);color:var(--ink)}
+.quickMenu summary,.mobileContents summary,.desktopContents p,.filters button {color:var(--ink);font-weight:610}
+.filters button[aria-pressed=true],.filters button:hover {background:var(--wash);border-color:var(--line);color:var(--ink)}
+.results {font-size:12px;color:var(--sub);margin-block:14px 12px}
+.card,.card:hover,.card:focus-within {border-color:var(--line);box-shadow:none;border-radius:10px}
+.cover,.heroCover {background:var(--wash);border-color:var(--line)}
+.grid:not(:has(>li:only-child))>li:first-child .cardBody {background:#fff}
+.cardBody h2,.grid:has(>li:only-child) .cardBody h2 {font-weight:650;letter-spacing:-.025em}
+.summary {color:var(--sub);font-size:14px;line-height:1.66}
+.read,.card a:hover .read,.grid:not(:has(>li:only-child))>li:first-child .read,.grid:not(:has(>li:only-child))>li:first-child a:hover .read {
+  padding:0;min-height:32px;border:0;background:transparent;color:var(--ink);font-weight:650;
+}
+.card a:hover .read {text-decoration:underline;text-underline-offset:3px}
+.banner,.articleNext,.example,.articleTable th {background:#fff;border:1px solid var(--line);color:var(--ink)}
+.banner p,.crumbs a,.example strong,.related a {color:var(--sub)}
+.banner h2,.articleNext h2,.prose h2,.related h2 {font-weight:650;letter-spacing:-.025em}
+.banner a,.banner a:hover {background:var(--brand);color:white;font-weight:650}
+.tutorialPath,.stageRow,.postHero,.tutorialShot a {background:#fff;border-color:var(--line)}
+.tutorialPath {border-radius:10px}
+a.stageBody:hover {background:var(--wash)}
+.stageNumber,.stageArrow,.stageBody:hover .stageArrow,.stageBody:focus-visible .stageArrow {background:transparent;border:0;color:var(--sub);font-weight:650}
+.stageBody h2 {font-size:16px;color:var(--ink);font-weight:650;letter-spacing:-.014em}
+.stageBody p {font-size:14px;color:var(--sub);line-height:1.52}
+.tutorialExtra a,.tutorialExtra a:hover,.nextActions a:not(.primary) {background:transparent;color:var(--ink);border-color:var(--line)}
+.postHero {border-radius:10px}
+.prose p,.prose ul,.prose ol {color:#292d32}
+.prose .tutorialNote,.tutorialShot figcaption {color:var(--sub)}
+.prose ol li::marker {color:var(--sub);font-weight:650}
+.tutorialSteps h3 {font-weight:650}
+.articleTable th {background:var(--wash);border:0;border-bottom:1px solid var(--line)}
+.nextActions a.primary {background:var(--brand);border-color:var(--brand);color:#fff}
+@media(max-width:665px) {
+  .hub .intro {padding:27px 0 9px}
+  .intro h1 {font-size:clamp(29px,8vw,36px);max-width:16ch}
+  .intro p:last-child,.postHead p:last-child {font-size:15px}
+  .blogTabs {margin-top:9px;gap:22px}
+  .toolbar {grid-template-columns:minmax(0,1fr) minmax(128px,.75fr);gap:8px}
+  .filters button {padding:7px 8px}
+  .search {min-width:0}
+  .search input {font-size:16px}
+  .grid:not(:has(>li:only-child))>li:first-child .cover {aspect-ratio:1.95}
+  .grid:not(:has(>li:only-child))>li:first-child .cardBody h2,.cardBody h2 {font-size:21px}
+  .stageBody {gap:8px;grid-template-columns:27px minmax(0,1fr) 23px;padding:13px 12px}
+  .stageNumber,.stageArrow {width:100%;height:auto}
+  .stageBody h2 {font-size:15px}
+  .stageBody p {font-size:13px}
+  .tutorialExtra {padding-left:47px}
+  .prose {font-size:16px}
+}
+@media(max-width:355px) {.toolbar {grid-template-columns:minmax(0,1fr)}}
