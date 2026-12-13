@@ -23,6 +23,8 @@ import { lazyWithReload } from '../shared/utils/lazyWithReload';
 // render, even though a login only ever needs the one tab the user lands on.
 // See STEP1_INSPECTION_REPORT.md / commit history for the original fix and
 // why this must stay lazy-loaded.
+const OrvixWorkspaceTour = lazyWithReload('OrvixWorkspaceTour', () => import('../shared/components/OrvixWorkspaceTour'));
+const seenWorkspaceTours = new Set<string>();
 const DashboardOverview = lazyWithReload('DashboardOverview', () => import('../modules/overview/DashboardOverview'));
 const DashboardPOS = lazyWithReload('DashboardPOS', () => import('../modules/pos/DashboardPOS'));
 const DashboardProducts = lazyWithReload('DashboardProducts', () => import('../modules/products/DashboardProducts'));
@@ -168,6 +170,7 @@ interface DashboardProps {
   // banner, the sticky ad), without touching any data-loading or
   // save logic -- every feature tab, report, and export stays identical.
   mirrorMode?: boolean;
+  deferTour?: boolean;
 }
 
 import { NotificationCenterModal } from '../shared/components/NotificationCenterModal';
@@ -318,7 +321,7 @@ function SubscriptionCheckoutStateBridge({
   return <>{children({ checkoutStep, setCheckoutStep, selectedPlanId, setSelectedPlanId, paymentMode, setPaymentMode })}</>;
 }
 
-function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggleTheme, initialTab, mirrorMode = false }: DashboardProps) {
+function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggleTheme, initialTab, mirrorMode = false, deferTour = false }: DashboardProps) {
   const { t, lang, setLang } = useTranslation();
   const { getFallbackInitials, getLogoUrl } = useTenantLogo();
   const { refreshInbox, addSubscriptionReminderNotification, unreadCount, hydrateTenantModuleSettings, configureInbox } = useJasperNotifications();
@@ -432,6 +435,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   
   const [moreMenuOpen, setMoreMenuOpen] = useState<boolean>(false);
+  const [workspaceTour, setWorkspaceTour] = useState<'welcome' | 'replay' | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState<boolean>(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [showUserMenu, setShowUserMenu] = useState<boolean>(false);
@@ -3453,6 +3457,27 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
     return () => window.clearTimeout(redirectTimer);
   }, [activeRoleName, activeTab, subStatus.plan.id, user.isSaaSStaff]);
 
+  const tourEligible = !mirrorMode && !isSubscriptionAccessLocked && !user.isDuress && user.role !== 'SuperAdmin' && activeRoleName !== 'SuperAdmin' && !user.isSaaSStaff;
+  const tourKey = `orvix:workspace-tour:v1:${encodeURIComponent(activeTenant.id)}:${encodeURIComponent(user.id)}`;
+  const tourAllowed = visibleSidebarItems.map(item => item.tabId || item.id);
+  const tourPermissions = workspaceTour ? Object.entries(currentPermissions || {}).flatMap(([area, grants]) =>
+    Object.entries(grants || {}).filter(([, enabled]) => enabled === true).map(([verb]) => `${area}.${verb}`)) : [];
+  const canOfferTour = tourEligible && workspaceReady && !deferTour && !branchSwitching &&
+    activeTab === 'overview' && !moreMenuOpen && !subModal?.show && !isNotificationCenterOpen;
+  useEffect(() => {
+    if (!canOfferTour || workspaceTour || seenWorkspaceTours.has(tourKey)) return;
+    try { if (localStorage.getItem(tourKey)) return; } catch { /* Use the in-memory guard. */ }
+    const timer = window.setTimeout(() => setWorkspaceTour('welcome'), 900);
+    return () => window.clearTimeout(timer);
+  }, [canOfferTour, tourKey, workspaceTour]);
+
+  const endWorkspaceTour = () => {
+    seenWorkspaceTours.add(tourKey);
+    try { localStorage.setItem(tourKey, '1'); } catch { /* No persistence in restricted browsers. */ }
+    setMoreMenuOpen(false);
+    setWorkspaceTour(null);
+  };
+
   if (user.isDuress) {
     return <DuressDashboard onLogout={onLogout} onNavigate={onNavigate} />;
   }
@@ -3600,6 +3625,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
             return (
               <div key={item.id} className="w-full relative group">
                 <button
+                  data-orvix-tour-anchor={`desktop:${item.tabId || item.id}`} data-orvix-tour-name={t(item.label)}
                   onClick={() => {
                     if (item.tabId === 'subscription-modal') {
                       setSubModal({
@@ -4587,6 +4613,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
               activeTenant={activeTenant}
               systemSettings={systemSettings}
               initialSubTab={settingsInitialSubTab}
+              onReplayTour={tourEligible ? () => setWorkspaceTour('replay') : undefined}
               onSaveSettings={(updated) => {
                 if (blockOfflineBusinessWrite('settings save')) return Promise.resolve(false);
                 // Report alert preferences need the actual database outcome, not
@@ -4715,6 +4742,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
                 return (
                   <button
                     key={tab.id}
+                    data-orvix-tour-anchor={`mobile:${tab.id}`} data-orvix-tour-name={t(tab.label)}
                     onClick={() => {
                       if (isMore) { setMoreMenuOpen(true); }
                       else if (!isTabAllowed(tab.id)) { notifyPermissionDenied(); }
@@ -4818,7 +4846,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
                 ]).filter(item => (item as any).alwaysShow || isTabAllowed(item.id)).map((item) => {
                   const Icon = item.icon;
                   return (
-                    <button key={item.id} type="button"
+                    <button key={item.id} type="button" data-orvix-tour-anchor={`more:${item.id}`} data-orvix-tour-name={t(item.label)}
                       onClick={() => {
                         if (!isTabAllowed(item.id)) { notifyPermissionDenied(); return; }
                         setActiveTab(item.id as any);
@@ -4849,7 +4877,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
                 ]).filter(item => (item as any).alwaysShow || isTabAllowed(item.id)).map((item, idx, arr) => {
                   const Icon = item.icon;
                   return (
-                    <button key={item.id} type="button"
+                    <button key={item.id} type="button" data-orvix-tour-anchor={`more:${item.id}`} data-orvix-tour-name={t(item.label)}
                       onClick={() => {
                         if (item.id === 'subscription-modal') {
                           setSubModal({
@@ -5243,6 +5271,12 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
         </div>
       )}
       
+      {tourEligible && workspaceTour && (
+        <React.Suspense fallback={null}>
+          <OrvixWorkspaceTour key={tourKey} lang={lang} welcome={workspaceTour === 'welcome'}
+            allowed={tourAllowed} permissions={tourPermissions} onLanguage={setLang} onMore={setMoreMenuOpen} onFinish={endWorkspaceTour} />
+        </React.Suspense>
+      )}
       {canAccessNotificationInbox && <NotificationCenterModal
         isOpen={isNotificationCenterOpen} 
         onClose={() => setIsNotificationCenterOpen(false)} 

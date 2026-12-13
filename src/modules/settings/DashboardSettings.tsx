@@ -4,7 +4,7 @@ import { useTheme } from '../../shared/contexts/ThemeContext';
 import { useTranslation } from '../../shared/contexts/LanguageContext';
 
 import { getPaymentModeName } from '../../shared/utils/paymentAccounts';
-import { Settings as SettingsIcon, Building, Building2, Package, Users, Check, Trash2, Plus, Upload, CreditCard, Store, Tag, Sliders, Sun, Moon, Bell, CheckCircle, FileText, ShieldCheck, Lock, X, Activity, DollarSign, Truck, ArrowLeft, ChevronRight, Search } from "lucide-react";
+import { Settings as SettingsIcon, Building, Building2, Compass, Package, Users, Check, Trash2, Plus, Upload, CreditCard, Store, Tag, Sliders, Sun, Moon, Bell, CheckCircle, FileText, ShieldCheck, Lock, X, Activity, DollarSign, Truck, ArrowLeft, ChevronRight, Search } from "lucide-react";
 import { DashboardNotificationsSettings } from '../notifications-settings/DashboardNotificationsSettings';
 import { getSecureDataBridgeClient } from '../../shared/dataBridge/secureDataBridge';
 import { compressImageFile } from '../../shared/utils/imageCompression';
@@ -25,6 +25,7 @@ interface DashboardSettingsProps {
   sales?: Sale[];
   expenses?: Expense[];
   deliveries?: Delivery[];
+  onReplayTour?: () => void;
   initialSubTab?: 'account' | 'product-store' | 'invoice-settings' | 'roles' | 'notifications' | 'branches';
 }
 
@@ -108,7 +109,8 @@ export default function DashboardSettings({
   sales = [],
   expenses = [],
   deliveries = [],
-  initialSubTab
+  initialSubTab,
+  onReplayTour
 }: DashboardSettingsProps) {
   const { isDark, toggleTheme } = useTheme();
   // Written out per-language directly (not left to the app's automatic
@@ -911,6 +913,16 @@ export default function DashboardSettings({
           <span>{saveSuccess}</span>
         </div>
       )}
+
+      {onReplayTour && (
+        <button type="button" onClick={onReplayTour}
+          className={`min-h-12 w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left text-[13px] font-semibold text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 ${isMobileSettingsMenuOpen ? 'flex' : 'hidden md:flex'}`}>
+          <Compass className="h-[18px] w-[18px] shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{isSw ? 'Rudia mwongozo' : 'Take a tour'}</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+        </button>
+      )}
+
 
       {/* Primary configuration drawer bento structure */}
       <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[240px_minmax(0,1fr)] md:gap-4 xl:grid-cols-4 xl:gap-6">

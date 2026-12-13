@@ -786,7 +786,7 @@ export default function App() {
           </main>
         );
       }
-      return <Dashboard user={user} onLogout={handleLogoutSuccess} onNavigate={navigateTo}
+      return <Dashboard deferTour={Boolean(splashRequest)} user={user} onLogout={handleLogoutSuccess} onNavigate={navigateTo}
         isDark={isDark} onToggleTheme={toggleTheme} />;
     }
 
@@ -815,7 +815,7 @@ export default function App() {
     if (isDashboardRoute(currentPath)) {
       if (user) {
         return (
-          <Dashboard
+          <Dashboard deferTour={Boolean(splashRequest)}
             user={user}
             onLogout={handleLogoutSuccess}
             onNavigate={navigateTo}
@@ -848,7 +848,7 @@ export default function App() {
         if (tenantDomainContext.kind === 'tenant') {
           if (user) {
             return (
-              <Dashboard
+              <Dashboard deferTour={Boolean(splashRequest)}
                 user={user}
                 onLogout={handleLogoutSuccess}
                 onNavigate={navigateTo}
