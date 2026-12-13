@@ -777,7 +777,7 @@ function BranchSettingsContent({ activeTenant, onTriggerUpgrade }: DashboardBran
 
           <label className="relative mt-3 block">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-            <input value={searchTerm} onChange={event => setSearchTerm(event.target.value)} className="min-h-12 w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-4 text-sm font-semibold text-slate-900 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-white" placeholder="Search branches" />
+            <input value={searchTerm} onChange={event => setSearchTerm(event.target.value)} className="min-h-12 w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-4 text-sm font-semibold text-slate-900 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-white" data-orvix-tour-point="branches:search" placeholder="Search branches" />
           </label>
         </div>
 
@@ -820,7 +820,7 @@ function BranchSettingsContent({ activeTenant, onTriggerUpgrade }: DashboardBran
               {isActivating ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <ShieldCheck className="h-5 w-5" />}{isActivating ? 'Activating...' : 'Activate Branches'}
             </button>
           ) : (
-            <button type="button" onClick={() => setShowWizard(true)} disabled={!canOpenWizard} className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-sm font-black text-white shadow-sm disabled:bg-amber-50 disabled:text-amber-700 disabled:shadow-none dark:disabled:bg-amber-950/30 dark:disabled:text-amber-300">
+            <button type="button" data-orvix-tour-point="branches:add" onClick={() => setShowWizard(true)} disabled={!canOpenWizard} className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 text-sm font-black text-white shadow-sm disabled:bg-amber-50 disabled:text-amber-700 disabled:shadow-none dark:disabled:bg-amber-950/30 dark:disabled:text-amber-300">
               {canOpenWizard ? <Plus className="h-5 w-5" /> : <LockKeyhole className="h-5 w-5" />}{branchActionLabel}
             </button>
           )}
@@ -849,12 +849,12 @@ function BranchSettingsContent({ activeTenant, onTriggerUpgrade }: DashboardBran
             {directory?.usesCompatibilityPrimary && canOperateAdditional ? (
               <button type="button" onClick={() => void activateCompatibilityPrimary()} disabled={isActivating} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white disabled:opacity-60"><ShieldCheck className="h-4 w-4" />Activate Branches</button>
             ) : (
-              <button type="button" onClick={() => setShowWizard(true)} disabled={!canOpenWizard} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-500">{canOpenWizard ? <Plus className="h-4 w-4" /> : <LockKeyhole className="h-4 w-4" />}{branchActionLabel}</button>
+              <button type="button" data-orvix-tour-point="branches:add" onClick={() => setShowWizard(true)} disabled={!canOpenWizard} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white disabled:bg-slate-100 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-500">{canOpenWizard ? <Plus className="h-4 w-4" /> : <LockKeyhole className="h-4 w-4" />}{branchActionLabel}</button>
             )}
           </div>
           <label className="relative mt-4 block">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input value={searchTerm} onChange={event => setSearchTerm(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-xs font-semibold text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white" placeholder="Search branches" />
+            <input value={searchTerm} onChange={event => setSearchTerm(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-xs font-semibold text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white" data-orvix-tour-point="branches:search" placeholder="Search branches" />
           </label>
         </div>
 
@@ -949,7 +949,7 @@ function BranchSettingsContent({ activeTenant, onTriggerUpgrade }: DashboardBran
         <div className="mt-7 flex items-center justify-between gap-4">
           <label className="relative block w-full max-w-md">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input value={searchTerm} onChange={event => setSearchTerm(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm font-semibold text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-white" placeholder="Search branches by name or location..." />
+            <input value={searchTerm} onChange={event => setSearchTerm(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm font-semibold text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 dark:border-slate-700 dark:bg-slate-900 dark:text-white" data-orvix-tour-point="branches:search" placeholder="Search branches by name or location..." />
           </label>
           <div className="flex shrink-0 items-center gap-2">
             {directory?.usesCompatibilityPrimary && canOperateAdditional ? (
@@ -958,7 +958,7 @@ function BranchSettingsContent({ activeTenant, onTriggerUpgrade }: DashboardBran
                 {isActivating ? 'Activating...' : 'Activate Branches'}
               </button>
             ) : (
-              <button type="button" onClick={() => setShowWizard(true)} disabled={!canOpenWizard} title={!isTanzanite ? 'Upgrade to Tanzanite to create and manage multiple branches.' : !subscriptionCurrent ? 'Renew Tanzanite to manage branches.' : !canManageBranches ? 'Only a tenant administrator may manage branches.' : capacityReached ? 'Branch capacity is full.' : !canOperateAdditional ? 'Branch creation is not enabled.' : undefined} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-black text-white shadow-sm shadow-emerald-600/15 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none dark:disabled:bg-slate-800 dark:disabled:text-slate-500">
+              <button type="button" data-orvix-tour-point="branches:add" onClick={() => setShowWizard(true)} disabled={!canOpenWizard} title={!isTanzanite ? 'Upgrade to Tanzanite to create and manage multiple branches.' : !subscriptionCurrent ? 'Renew Tanzanite to manage branches.' : !canManageBranches ? 'Only a tenant administrator may manage branches.' : capacityReached ? 'Branch capacity is full.' : !canOperateAdditional ? 'Branch creation is not enabled.' : undefined} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-black text-white shadow-sm shadow-emerald-600/15 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none dark:disabled:bg-slate-800 dark:disabled:text-slate-500">
                 {canOpenWizard ? <Plus className="h-4 w-4" /> : <LockKeyhole className="h-4 w-4" />}
                 {branchActionLabel}
               </button>

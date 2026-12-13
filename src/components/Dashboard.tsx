@@ -4183,7 +4183,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
           </header>
 
           {/* Core workspace content viewports */}
-          <main id="workspace-content" className={`relative flex-1 overflow-y-auto scrollbar-none overscroll-contain touch-pan-y ${activeTab === 'super-saas' || activeTab.startsWith('admin-') ? 'admin-workspace p-0 bg-slate-950 flex flex-col' : 'p-3 sm:p-4 xl:p-6 bg-[#f5f6fa] dark:bg-slate-950 space-y-5 xl:space-y-6 pb-[calc(72px+env(safe-area-inset-bottom))] xl:pb-6'} min-h-0`}>
+          <main id="workspace-content" data-orvix-tour-page={activeTab} className={`relative flex-1 overflow-y-auto scrollbar-none overscroll-contain touch-pan-y ${activeTab === 'super-saas' || activeTab.startsWith('admin-') ? 'admin-workspace p-0 bg-slate-950 flex flex-col' : 'p-3 sm:p-4 xl:p-6 bg-[#f5f6fa] dark:bg-slate-950 space-y-5 xl:space-y-6 pb-[calc(72px+env(safe-area-inset-bottom))] xl:pb-6'} min-h-0`}>
             <DashboardScreenErrorBoundary
               resetKey={activeTab}
               onReturnToDashboard={() => setActiveTab(getDefaultDashboardTab())}
@@ -4300,7 +4300,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
               </div>
             ) : (
             <React.Suspense fallback={(
-              <div className="flex min-h-[50vh] w-full items-center justify-center">
+              <div data-orvix-tour-loading className="flex min-h-[50vh] w-full items-center justify-center">
                 <div className="flex items-center gap-3 text-slate-400 dark:text-slate-500">
                   <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-300 border-t-emerald-500 dark:border-slate-700" />
                   <span className="text-sm font-semibold">Loading…</span>
@@ -4339,6 +4339,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
           {/* TAB ROOT: Point of Sale cashier register terminals */}
           {activeTab === 'pos' && (
             <DashboardPOS 
+              tourSection={workspaceTour ? tourSection : undefined}
               activeTenant={activeTenant}
               products={activeProducts}
               userName={user.name}
@@ -4402,6 +4403,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
           {/* TAB ROOT: High-Fidelity Supplier Purchases Receipts list */}
           {activeTab === 'purchases-list' && (
             <DashboardPurchases 
+              tourSection={workspaceTour ? tourSection : undefined}
               activeTenant={activeTenant}
               products={activeProducts}
               suppliers={activeSuppliers}

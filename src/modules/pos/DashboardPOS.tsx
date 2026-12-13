@@ -142,6 +142,7 @@ const playOutOfStockBeep = () => {
 };
 
 interface DashboardPOSProps {
+  tourSection?: string;
   activeTenant: Tenant;
   products: Product[];
   onUpdateStocks: (updatedProducts: Product[]) => void;
@@ -179,6 +180,7 @@ const getProductImage = (prod: Product): string => {
 };
 
 export default function DashboardPOS({ 
+  tourSection,
   activeTenant, 
   products, 
   onUpdateStocks, 
@@ -1676,7 +1678,7 @@ export default function DashboardPOS({
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search Code, Barcode or Title..."
+                  data-orvix-tour-point="pos:search" placeholder="Search Code, Barcode or Title..."
                   className="pos-tablet-search-input w-full bg-transparent text-[13px] lg:text-sm xl:text-xs pl-9 lg:pl-10 pr-20 lg:pr-24 py-2 lg:py-2.5 xl:py-1.5 text-slate-800 placeholder-slate-400 font-sans font-medium outline-none border-none focus:ring-0"
                 />
                 <Search className="absolute left-3 lg:left-3.5 top-1/2 -translate-y-1/2 w-4 lg:w-5 h-4 lg:h-5 text-slate-400 pointer-events-none" />
@@ -1827,7 +1829,7 @@ export default function DashboardPOS({
       <div className="pos-tablet-cart-col lg:col-span-5 xl:col-span-4 bg-white border border-slate-200 rounded-3xl lg:h-full max-h-none lg:sticky lg:top-0 flex flex-col justify-between overflow-hidden shadow-sm">
         {/* Cart Header */}
         <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-          <div className="flex items-center space-x-2">
+          <div data-orvix-tour-point="pos:cart" className="flex items-center space-x-2">
             <ShoppingCart className="w-4 h-4 text-emerald-600" />
             <span className="font-bold text-slate-800 text-sm">Shopping Cart</span>
           </div>
@@ -2284,7 +2286,7 @@ export default function DashboardPOS({
           <button
             id="pos-checkout-btn"
             disabled={cart.length === 0}
-            onClick={triggerCheckout}
+            data-orvix-tour-point="pos:checkout" onClick={triggerCheckout}
             className="pos-checkout-btn-desktop w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-white font-bold py-3.5 px-4 rounded-xl text-xs uppercase tracking-wider transition-all cursor-pointer items-center justify-center space-x-2 shadow-lg shadow-emerald-500/15 active:scale-98"
           >
             <span>Proceed to Payment</span>
@@ -2299,7 +2301,7 @@ export default function DashboardPOS({
         <div className="flex flex-col space-y-2.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
-              <div className="relative">
+              <div data-orvix-tour-point="pos:cart" className="relative">
                 <ShoppingCart className="w-5 h-5 text-slate-700" />
                 {cartTotalQty > 0 && (
                   <span className="absolute -top-1.5 -right-2 bg-emerald-500 text-white text-[9px] font-bold min-w-[16px] h-[16px] px-1 flex items-center justify-center rounded-full border border-white">
@@ -2313,7 +2315,7 @@ export default function DashboardPOS({
           </div>
           <button
             disabled={cart.length === 0}
-            onClick={triggerCheckout}
+            data-orvix-tour-point="pos:checkout" onClick={triggerCheckout}
             className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-white font-bold py-3.5 rounded-xl text-sm transition-all active:scale-95 text-center shadow-lg shadow-emerald-500/20"
           >
             Checkout
@@ -2323,8 +2325,8 @@ export default function DashboardPOS({
 
 
       {/* CHECKOUT MODAL SYSTEM */}
-      {isCheckoutOpen && (
-        <div className="pos-checkout-overlay fixed inset-0 z-[110] flex items-end md:items-center justify-center bg-slate-950/60" style={{paddingBottom: 'calc(var(--dashboard-bottom-nav-height, 0px) + env(safe-area-inset-bottom))'}}>
+      {(isCheckoutOpen || tourSection === 'checkout') && (
+        <div inert={tourSection === 'checkout' || undefined} className="pos-checkout-overlay fixed inset-0 z-[110] flex items-end md:items-center justify-center bg-slate-950/60" style={{paddingBottom: 'calc(var(--dashboard-bottom-nav-height, 0px) + env(safe-area-inset-bottom))'}}>
           <div className={`pos-tablet-checkout-modal pos-checkout-sheet ${paymentStatus === 'completed' ? 'pos-tablet-receipt-modal' : ''} relative w-full max-w-lg overflow-hidden flex flex-col`} style={{maxHeight: 'calc(100dvh - var(--dashboard-bottom-nav-height, 60px) - env(safe-area-inset-bottom) - env(safe-area-inset-top))' }}>
             {/* Quiet mobile bottom-sheet handle */}
             <div className="pos-checkout-drag-handle xl:hidden" aria-hidden="true"><span /></div>
@@ -2375,7 +2377,7 @@ export default function DashboardPOS({
                       <span>Customer name</span>
                       <input
                         type="text"
-                        placeholder="Customer name"
+                        data-orvix-tour-point="pos:customer" placeholder="Customer name"
                         autoComplete="name"
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
@@ -2403,7 +2405,7 @@ export default function DashboardPOS({
                       <p>Choose where the money was received</p>
                     </div>
                   </div>
-                  <div className="pos-checkout-method-grid" role="group" aria-label="Choose payment method">
+                  <div className="pos-checkout-method-grid" role="group" data-orvix-tour-point="pos:methods" aria-label="Choose payment method">
                     {(() => {
                       const baseModes = systemSettings?.business?.paymentModes && systemSettings.business.paymentModes.length > 0
                         ? systemSettings.business.paymentModes
@@ -2660,7 +2662,7 @@ export default function DashboardPOS({
                   type="button"
                   disabled={isProcessingPayment || (paymentMethod === 'Multi-Channel' && multiAllocations.filter(row => Number(row.amount || 0) > 0).length === 0)}
                   onClick={submitPayment}
-                  className="pos-checkout-confirm"
+                  data-orvix-tour-point="pos:confirm" className="pos-checkout-confirm"
                   translate="no"
                   aria-busy={isProcessingPayment}
                 >

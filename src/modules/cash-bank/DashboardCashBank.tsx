@@ -1312,7 +1312,7 @@ export default function DashboardCashBank({
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
               <div>
                 <span className="text-[10px] font-bold text-emerald-400 font-mono uppercase tracking-widest block">Combined System Dashboard</span>
-                <h2 className="text-sm font-extrabold text-white tracking-tight mt-1">Available Cash & Total Cash Movement</h2>
+                <h2 data-orvix-tour-detail="cash-bank-matrix:overview" className="text-sm font-extrabold text-white tracking-tight mt-1">Available Cash & Total Cash Movement</h2>
                 <p className="text-xs text-slate-400 mt-0.5">All account balances.</p>
               </div>
             </div>
@@ -1435,7 +1435,7 @@ export default function DashboardCashBank({
             <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl md:rounded-3xl p-4 sm:p-6 self-start space-y-4">
               <div className="flex items-center space-x-2">
                 <RefreshCw className="w-4 h-4 text-emerald-500" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 font-mono">Move Money / Settle Cash</h2>
+                <h2 data-orvix-tour-detail="cash-bank-matrix:transfer" className="text-xs font-bold uppercase tracking-wider text-slate-500 font-mono">Move Money / Settle Cash</h2>
               </div>
               
               <p className="text-xs leading-relaxed text-slate-500 font-sans">
@@ -1875,7 +1875,7 @@ export default function DashboardCashBank({
         
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
-            <h3 className="text-sm font-extrabold text-slate-900">Account History</h3>
+            <h3 data-orvix-tour-detail="cash-bank-matrix:audit" className="text-sm font-extrabold text-slate-900">Account History</h3>
             <p className="text-xs text-slate-400 select-none">Money in and out.</p>
           </div>
 

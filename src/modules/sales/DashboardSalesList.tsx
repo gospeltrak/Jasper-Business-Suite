@@ -1884,7 +1884,7 @@ export default function DashboardSalesList({
           <Search className="w-4 h-4 text-slate-400 mr-2 shrink-0" />
           <input
             type="text"
-            placeholder="Search Receipt ID, Client Customer Name..."
+            data-orvix-tour-point="sales-list:search" placeholder="Search Receipt ID, Client Customer Name..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="bg-transparent border-none focus:outline-none w-full text-slate-800 placeholder-slate-400 font-sans"
@@ -1981,7 +1981,7 @@ export default function DashboardSalesList({
         <div className="flex gap-2 items-center">
           <div className="flex-1 flex items-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2.5 rounded-xl shadow-xs">
             <Search className="w-4 h-4 text-slate-400 mr-2 shrink-0" />
-            <input type="text" placeholder="Search sales..."
+            <input type="text" data-orvix-tour-point="sales-list:search" placeholder="Search sales..."
               value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
               className="bg-transparent border-none focus:outline-none w-full text-xs text-slate-800 placeholder-slate-400" />
           </div>
@@ -3425,7 +3425,7 @@ export default function DashboardSalesList({
                 <div className="relative w-full sm:w-64">
                   <input
                     type="text"
-                    placeholder="Search docs or clients..."
+                    data-orvix-tour-point="sales-list:documents-search" placeholder="Search docs or clients..."
                     value={documentSearchTerm}
                     onChange={(e) => setDocumentSearchTerm(e.target.value)}
                     className="w-full pl-9 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-emerald-500"

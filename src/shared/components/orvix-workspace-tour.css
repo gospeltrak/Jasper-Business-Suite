@@ -44,3 +44,4 @@ html[data-orvix-tour-open] .orvix-install-fab { visibility: hidden; }
   color: #142019; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .orvix-tour-languages button[aria-pressed="true"] { border-color: #008751; color: #00623b; box-shadow: inset 0 0 0 1px #008751; }
+.orvix-tour-primary:disabled { opacity: .55; cursor: wait; }

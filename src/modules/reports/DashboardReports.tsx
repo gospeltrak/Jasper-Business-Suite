@@ -1010,7 +1010,7 @@ export default function DashboardReports({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowDateRangePicker(v => !v)}
+            data-orvix-tour-point="reports:dates" onClick={() => setShowDateRangePicker(v => !v)}
             aria-expanded={showDateRangePicker}
             className={`h-9 px-3 flex items-center gap-1 rounded-xl border shrink-0 transition-colors ${
               showDateRangePicker ? 'bg-slate-900 border-slate-900 text-white' : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100'
@@ -1069,7 +1069,7 @@ export default function DashboardReports({
           <div className="space-y-6">
             <div className="flex justify-end">
               <button
-                onClick={printActiveReportPdf}
+                data-orvix-tour-point="reports:pdf" onClick={printActiveReportPdf}
                 disabled={!!reportPdfStatus}
                 className="bg-slate-900 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm disabled:opacity-60 disabled:cursor-wait"
               >
@@ -1135,7 +1135,7 @@ export default function DashboardReports({
                <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
                  <div className="lg:col-span-3 space-y-6">
                     <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                      <h3 className="font-black text-slate-800 uppercase tracking-wider">Commercial Profit & Loss Account</h3>
+                      <h3 data-orvix-tour-point="reports:body-p&l" className="font-black text-slate-800 uppercase tracking-wider">Commercial Profit & Loss Account</h3>
                       <div className="flex gap-2">
                         <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-100">Period: {startDateStr} to {endDateStr}</span>
                       </div>
@@ -1272,7 +1272,7 @@ export default function DashboardReports({
           <div className="space-y-6">
             <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h3 className="order-2 sm:order-1 font-black text-slate-800 uppercase tracking-wider">Sales Performance Ledger</h3>
+                <h3 data-orvix-tour-point="reports:body-sales-report" className="order-2 sm:order-1 font-black text-slate-800 uppercase tracking-wider">Sales Performance Ledger</h3>
                 <div className="order-1 sm:order-2 flex flex-wrap gap-2">
                   <ModernSelect
                     title="Payment Mode"
@@ -1281,7 +1281,7 @@ export default function DashboardReports({
                     onChange={setSelectedPaymentMode}
                   />
                   <button
-                    onClick={printActiveReportPdf}
+                    data-orvix-tour-point="reports:pdf" onClick={printActiveReportPdf}
                     disabled={!!reportPdfStatus}
                     className="bg-slate-900 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm shrink-0 disabled:opacity-60 disabled:cursor-wait"
                   >
@@ -1315,9 +1315,9 @@ export default function DashboardReports({
           <div className="space-y-6">
             <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h3 className="order-2 sm:order-1 font-black text-slate-800 uppercase tracking-wider">Inventory Valuation</h3>
+                <h3 data-orvix-tour-point="reports:body-inventory" className="order-2 sm:order-1 font-black text-slate-800 uppercase tracking-wider">Inventory Valuation</h3>
                 <button
-                  onClick={printActiveReportPdf}
+                  data-orvix-tour-point="reports:pdf" onClick={printActiveReportPdf}
                   disabled={!!reportPdfStatus}
                   className="order-1 sm:order-2 bg-slate-900 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm shrink-0 disabled:opacity-60 disabled:cursor-wait"
                 >
@@ -1494,7 +1494,7 @@ export default function DashboardReports({
           <div className="space-y-6">
             <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h3 className="order-2 sm:order-1 font-black text-slate-800 uppercase tracking-wider">Operating Expenses</h3>
+                <h3 data-orvix-tour-point="reports:body-expenses" className="order-2 sm:order-1 font-black text-slate-800 uppercase tracking-wider">Operating Expenses</h3>
                 <div className="order-1 sm:order-2 flex flex-wrap gap-2">
                   <ModernSelect
                     title="Expense Category"
@@ -1503,7 +1503,7 @@ export default function DashboardReports({
                     onChange={setSelectedCategory}
                   />
                   <button
-                    onClick={printActiveReportPdf}
+                    data-orvix-tour-point="reports:pdf" onClick={printActiveReportPdf}
                     disabled={!!reportPdfStatus}
                     className="bg-slate-900 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm shrink-0 disabled:opacity-60 disabled:cursor-wait"
                   >
@@ -1594,7 +1594,7 @@ export default function DashboardReports({
           <div className="space-y-6">
             <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h3 className="order-2 sm:order-1 font-black text-slate-800 uppercase tracking-wider">Money & Bank</h3>
+                <h3 data-orvix-tour-point="reports:body-money-bank" className="order-2 sm:order-1 font-black text-slate-800 uppercase tracking-wider">Money & Bank</h3>
                 {treasuryLoading && <p className="text-xs text-slate-500">Loading verified treasury accounts and journals…</p>}
                 {treasuryError && <p role="alert" className="text-xs text-rose-700">Money & Bank report unavailable: {treasuryError}</p>}
                 <div className="order-1 sm:order-2 flex flex-wrap gap-2">
@@ -1613,7 +1613,7 @@ export default function DashboardReports({
                     Refresh
                   </button>
                   <button
-                    onClick={printActiveReportPdf}
+                    data-orvix-tour-point="reports:pdf" onClick={printActiveReportPdf}
                     disabled={!!reportPdfStatus || treasuryLoading || !!treasuryError || !treasury}
                     className="bg-slate-900 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm shrink-0 disabled:opacity-60 disabled:cursor-wait"
                   >
@@ -1873,9 +1873,9 @@ export default function DashboardReports({
           <div className="space-y-6">
             <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h3 className="order-2 sm:order-1 font-black text-slate-800 uppercase tracking-wider">Product Profit Audit</h3>
+                <h3 data-orvix-tour-point="reports:body-product-monitoring" className="order-2 sm:order-1 font-black text-slate-800 uppercase tracking-wider">Product Profit Audit</h3>
                 <button
-                  onClick={printActiveReportPdf}
+                  data-orvix-tour-point="reports:pdf" onClick={printActiveReportPdf}
                   disabled={!!reportPdfStatus}
                   className="order-1 sm:order-2 bg-slate-900 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm shrink-0 disabled:opacity-60 disabled:cursor-wait"
                 >
@@ -2085,11 +2085,11 @@ export default function DashboardReports({
             <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="order-2 sm:order-1">
-                  <h3 className="font-black text-slate-800 uppercase tracking-wider">Delivery Operations</h3>
+                  <h3 data-orvix-tour-point="reports:body-deliveries" className="font-black text-slate-800 uppercase tracking-wider">Delivery Operations</h3>
                   <p className="text-xs text-slate-500 mt-1">Full delivery history (not limited by the Date range above).</p>
                 </div>
                 <button
-                  onClick={printActiveReportPdf}
+                  data-orvix-tour-point="reports:pdf" onClick={printActiveReportPdf}
                   disabled={!!reportPdfStatus}
                   className="order-1 sm:order-2 bg-slate-900 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm shrink-0 disabled:opacity-60 disabled:cursor-wait"
                 >
@@ -2177,9 +2177,9 @@ export default function DashboardReports({
           <div className="space-y-6">
             <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h3 className="order-2 sm:order-1 font-black text-slate-800 uppercase tracking-wider">Purchases Ledger</h3>
+                <h3 data-orvix-tour-point="reports:body-purchases-report" className="order-2 sm:order-1 font-black text-slate-800 uppercase tracking-wider">Purchases Ledger</h3>
                 <button
-                  onClick={printActiveReportPdf}
+                  data-orvix-tour-point="reports:pdf" onClick={printActiveReportPdf}
                   disabled={!!reportPdfStatus}
                   className="order-1 sm:order-2 bg-slate-900 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm shrink-0 disabled:opacity-60 disabled:cursor-wait"
                 >
@@ -2267,13 +2267,13 @@ export default function DashboardReports({
             <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="order-2 sm:order-1">
-                  <h3 className="font-black text-slate-800 uppercase tracking-wider">Stock Adjustment Log</h3>
+                  <h3 data-orvix-tour-point="reports:body-stock-adjustment" className="font-black text-slate-800 uppercase tracking-wider">Stock Adjustment Log</h3>
                   {stockLoading && <p className="text-xs text-slate-500">Loading stock adjustment history…</p>}
                   {stockError && <p role="alert" className="text-xs text-rose-700">Stock Adjustment report unavailable: {stockError}</p>}
                   <p className="text-xs text-slate-500 mt-1">Manual stock additions and deductions from Products → Adjust Stock.</p>
                 </div>
                 <button
-                  onClick={printActiveReportPdf}
+                  data-orvix-tour-point="reports:pdf" onClick={printActiveReportPdf}
                   disabled={!!reportPdfStatus || stockLoading || !!stockError}
                   className="order-1 sm:order-2 bg-slate-900 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold uppercase flex items-center justify-center gap-2 transition-all active:scale-95 shadow-sm shrink-0 disabled:opacity-60 disabled:cursor-wait"
                 >

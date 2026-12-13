@@ -707,7 +707,7 @@ export default function DashboardExpenses({
       {subTab === 'list' && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xs">
           <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-            <h3 className="font-extrabold text-sm text-slate-950 dark:text-white">Expenditure Transaction Index</h3>
+            <h3 data-orvix-tour-point="expenses:table" className="font-extrabold text-sm text-slate-950 dark:text-white">Expenditure Transaction Index</h3>
             <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest font-bold">
               Showing {filteredExpenses.length} record(s) matching dates
             </span>
@@ -831,7 +831,7 @@ export default function DashboardExpenses({
           {/* List existing categories */}
           <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-xs space-y-4">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="font-black text-sm text-slate-900 dark:text-white">Active Operational Classifications</h3>
+              <h3 data-orvix-tour-point="expenses:groups" className="font-black text-sm text-slate-900 dark:text-white">Active Operational Classifications</h3>
               <span className="text-[10px] font-mono text-slate-405 font-bold uppercase tracking-wider">{categories.length} Registered categories</span>
             </div>
 
@@ -1005,7 +1005,7 @@ export default function DashboardExpenses({
                   <input
                     type="number"
                     min="1"
-                    placeholder="e.g. 15000"
+                    data-orvix-tour-point="expenses:amount" placeholder="e.g. 15000"
                     value={formAmount}
                     onChange={(e) => setFormAmount(e.target.value !== '' ? Number(e.target.value) : '')}
                     className="w-full pl-12 p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500  outline-none text-slate-900 dark:text-white font-black"

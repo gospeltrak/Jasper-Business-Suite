@@ -1262,7 +1262,7 @@ export default function DashboardStaff({
         <section className="rounded-none md:rounded-[1.75rem] border-y md:border border-slate-200 bg-white p-4 md:p-6 shadow-sm -mx-4 md:mx-0">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
             <div>
-              <h3 className="text-base font-black text-slate-950">Registered Staff</h3>
+              <h3 data-orvix-tour-point="staff-members:directory" className="text-base font-black text-slate-950">Registered Staff</h3>
             </div>
             <div className="text-[11px] font-black uppercase tracking-wider text-slate-400">{staffList.length} accounts</div>
           </div>
@@ -1457,7 +1457,7 @@ export default function DashboardStaff({
                   </label>
                   <label className="space-y-1.5 md:col-span-2">
                     <span className="text-xs font-black text-slate-700">Staff Password</span>
-                    <input type="password" required minLength={10} name="staffPassword" aria-invalid={registrationErrorField === 'staffPassword' || undefined} aria-describedby={registrationErrorField === 'staffPassword' ? 'staff-registration-error' : undefined} value={registerPassword} onChange={e => setRegisterPassword(e.target.value)} placeholder="At least 10 characters, with a letter and a number" className="w-full min-h-[48px] rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold outline-none focus:border-indigo-500" />
+                    <input type="password" required minLength={10} data-orvix-tour-point="staff-members:login" name="staffPassword" aria-invalid={registrationErrorField === 'staffPassword' || undefined} aria-describedby={registrationErrorField === 'staffPassword' ? 'staff-registration-error' : undefined} value={registerPassword} onChange={e => setRegisterPassword(e.target.value)} placeholder="At least 10 characters, with a letter and a number" className="w-full min-h-[48px] rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold outline-none focus:border-indigo-500" />
                     <span className="block text-[10.5px] text-slate-500">They will sign in with this email and password.</span>
                   </label>
                   {availableBranches.length > 1 && (

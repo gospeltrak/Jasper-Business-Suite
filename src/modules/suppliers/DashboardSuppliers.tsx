@@ -236,7 +236,7 @@ export default function DashboardSuppliers({
 
         {activePartnerTab === 'suppliers' && (
           <button
-            onClick={() => setIsOpen(!isOpen)}
+            data-orvix-tour-point="suppliers:add" onClick={() => setIsOpen(!isOpen)}
             className="w-full md:w-auto bg-slate-900 hover:bg-slate-800 text-white px-6 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-95 shadow-lg shadow-slate-200"
           >
             <Plus className="w-4 h-4" />

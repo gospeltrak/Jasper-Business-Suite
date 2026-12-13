@@ -3901,7 +3901,7 @@ export default function DashboardProducts({
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input 
                   type="text" 
-                  placeholder="Search products..."
+                  data-orvix-tour-point="products:search" placeholder="Search products..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 pl-9 py-2 rounded-xl text-slate-700 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:bg-white dark:focus:bg-slate-700 focus:border-slate-800 dark:focus:border-slate-500 transition-all font-semibold"
@@ -6786,7 +6786,7 @@ export default function DashboardProducts({
                   <div className="flex-1"><p className="text-[14px] font-bold text-slate-800">Replenish Stock</p><p className="text-[11px] text-slate-400 mt-0.5">Add new stock from supplier</p></div>
                   <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
                 </button>
-                <button type="button" aria-label="Adjust stock"
+                <button type="button" data-orvix-tour-point="products:adjust" aria-label="Adjust stock"
                   onClick={() => {
                     const prod = mobileProductMenu;
                     if (prod) runAfterMobileMenuClose(() => openVariantStockAction(prod, 'adjust'));
@@ -6941,7 +6941,7 @@ export default function DashboardProducts({
                       value={adjustShowSearch ? adjustSearch : ((adjustProduct as any)?.name || '')}
                       onFocus={() => { setAdjustShowSearch(true); setAdjustSearch((adjustProduct as any)?.name || ''); adjustSearchProducts((adjustProduct as any)?.name || ''); }}
                       onChange={(e) => adjustSearchProducts(e.target.value)}
-                      placeholder="Search by name or barcode…"
+                      data-orvix-tour-point="products:labels-search" placeholder="Search by name or barcode…"
                       className="w-full pl-9 pr-4 py-3 rounded-2xl border border-slate-200 focus:border-blue-400 outline-none text-sm font-semibold text-slate-800 bg-slate-50 focus:bg-white transition-colors"
                     />
                     {adjustShowSearch && adjustSearchResults.length > 0 && (

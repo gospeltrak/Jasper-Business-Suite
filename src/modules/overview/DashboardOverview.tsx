@@ -502,7 +502,7 @@ export default function DashboardOverview({
       <div className="xl:hidden space-y-4">
 
         {/* Stat cards 2x2 grid */}
-        <div className="dashboard-kpi-two-column-grid grid grid-cols-2 gap-3">
+        <div data-orvix-tour-point="overview:totals" className="dashboard-kpi-two-column-grid grid grid-cols-2 gap-3">
           {[
             { label: 'Total Orders', value: filteredSales.length, sub: `${filteredSales.reduce((sum:number,s:any)=>sum+(s.items?.reduce((a:number,i:any)=>a+(i.qty||0),0)||0),0)} items sold`, color: '#2196F3', up: true },
             { label: `${timeframeLabel} Sales`, value: `${currency} ${Math.round(todayTotalRevenue).toLocaleString()}`, sub: todayTotalRevenue > 0 ? `↑ ${timeframeLabel}` : 'No sales yet', color: '#10B981', up: todayTotalRevenue > 0 },
@@ -543,7 +543,7 @@ export default function DashboardOverview({
             >
               <div>
                 <p className="text-[10px] font-bold text-white/70 uppercase tracking-widest mb-1">Quick action</p>
-                <p className="text-[17px] font-black text-white leading-tight">Open Sell Screen</p>
+                <p data-orvix-tour-point="overview:sell" className="text-[17px] font-black text-white leading-tight">Open Sell Screen</p>
                 <p className="text-[11px] text-white/75 font-medium mt-0.5">Tap to start selling now</p>
               </div>
               <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center shrink-0">
@@ -721,7 +721,7 @@ export default function DashboardOverview({
             </span>
           </div>
           <div className="mt-2.5 text-left">
-            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Orders</p>
+            <p data-orvix-tour-point="overview:totals" className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Orders</p>
             <p className="text-base font-black text-slate-900 dark:text-white tracking-tight mt-1">
               {filteredSales.length}
             </p>
@@ -888,7 +888,7 @@ export default function DashboardOverview({
               </div>
               <div>
                 <p className="text-[10px] font-semibold text-white/60 uppercase tracking-widest mb-0.5">Quick Action</p>
-                <p className="text-base font-black text-white leading-tight">Open Sell Screen</p>
+                <p data-orvix-tour-point="overview:sell" className="text-base font-black text-white leading-tight">Open Sell Screen</p>
               </div>
             </div>
             <div className="flex items-center gap-2 bg-white/15 hover:bg-white/25 px-5 py-2 rounded-xl transition-colors">
@@ -905,7 +905,7 @@ export default function DashboardOverview({
           
           <div className="flex flex-col xl:flex-row xl:items-center justify-between border-b border-slate-50 pb-4 mb-5 gap-3">
             <div className="text-left">
-              <h3 className="text-[15px] font-extrabold text-[#1a1a2e] tracking-tight font-sans">{t('Sales & Purchases Status')}</h3>
+              <h3 data-orvix-tour-point="overview:chart" className="text-[15px] font-extrabold text-[#1a1a2e] tracking-tight font-sans">{t('Sales & Purchases Status')}</h3>
               <p className="text-[11px] text-slate-400">
                 {statusTimeframe === 'today' ? t('Hourly status review (Today)') :
                  statusTimeframe === 'week' ? t('Daily status breakdown (Past 7 Days)') :

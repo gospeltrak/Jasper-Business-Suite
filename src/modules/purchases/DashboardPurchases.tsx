@@ -27,6 +27,7 @@ const createPurchaseFundingRow = (): PurchaseFundingRow => ({
 });
 
 interface DashboardPurchasesProps {
+  tourSection?: string;
   activeTenant: Tenant;
   products: Product[];
   suppliers: Supplier[];
@@ -469,6 +470,7 @@ function EditPurchaseModal({
 }
 
 export default function DashboardPurchases({
+  tourSection,
   activeTenant,
   products,
   suppliers,
@@ -481,6 +483,10 @@ export default function DashboardPurchases({
   systemSettings,
 }: DashboardPurchasesProps) {
   const [activeSubTab, setActiveSubTab] = useState<'history' | 'till'>('history');
+  useEffect(() => {
+    if (tourSection === 'history' || tourSection === 'till') setActiveSubTab(tourSection);
+  }, [tourSection]);
+
 
   // Recording Till Form States
   const defaultSupplierId = 'sup-walk-in';
@@ -1092,7 +1098,7 @@ export default function DashboardPurchases({
         {/* Native tab switcher */}
         <div className="flex bg-slate-100 p-1 rounded-2xl gap-1">
           <button
-            onClick={() => setActiveSubTab('history')}
+            data-orvix-tour-detail={activeSubTab === 'history' ? 'purchases-list:history' : undefined} onClick={() => setActiveSubTab('history')}
             className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-[12px] font-bold"
             style={{
               background: activeSubTab === 'history' ? '#059669' : 'transparent',
@@ -1104,7 +1110,7 @@ export default function DashboardPurchases({
             <span>History</span>
           </button>
           <button
-            onClick={() => setActiveSubTab('till')}
+            data-orvix-tour-detail={activeSubTab === 'till' ? 'purchases-list:till' : undefined} onClick={() => setActiveSubTab('till')}
             className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-[12px] font-bold"
             style={{
               background: activeSubTab === 'till' ? '#059669' : 'transparent',
@@ -1195,7 +1201,7 @@ export default function DashboardPurchases({
         {/* Tab navigation */}
         <div className="flex items-center gap-3">
           <div className="flex bg-white border border-slate-200 p-1 rounded-2xl gap-1 shadow-xs">
-            <button onClick={() => setActiveSubTab('history')}
+            <button data-orvix-tour-detail={activeSubTab === 'history' ? 'purchases-list:history' : undefined} onClick={() => setActiveSubTab('history')}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all"
               style={{
                 background: activeSubTab === 'history' ? '#0f172a' : 'transparent',
@@ -1209,7 +1215,7 @@ export default function DashboardPurchases({
                 {purchases.length}
               </span>
             </button>
-            <button onClick={() => setActiveSubTab('till')}
+            <button data-orvix-tour-detail={activeSubTab === 'till' ? 'purchases-list:till' : undefined} onClick={() => setActiveSubTab('till')}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all"
               style={{
                 background: activeSubTab === 'till' ? '#059669' : 'transparent',
@@ -1293,7 +1299,7 @@ export default function DashboardPurchases({
               <div className="flex flex-col gap-2 xl:hidden">
                 <div className="relative w-full">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 z-10" />
-                  <input type="text" placeholder="Search purchases..."
+                  <input type="text" data-orvix-tour-point="purchases-list:history" placeholder="Search purchases..."
                     value={historySearch} onChange={e => setHistorySearch(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl text-xs pl-8 pr-3 py-2.5 text-slate-700 focus:outline-none focus:border-emerald-400" />
                 </div>
@@ -1883,7 +1889,7 @@ export default function DashboardPurchases({
                   <Search className="w-4 h-4 text-slate-400 shrink-0" />
                   <input
                     type="text"
-                    placeholder="Search & add product to cart..."
+                    data-orvix-tour-point="purchases-list:till" placeholder="Search & add product to cart..."
                     className="flex-1 bg-transparent border-none outline-none text-xs text-slate-700 placeholder-slate-400"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -2052,7 +2058,7 @@ export default function DashboardPurchases({
 
               {/* Payment section */}
               {cart.length > 0 && (
-                <div className="border-t border-slate-200 pt-4 space-y-4 font-sans text-xs">
+                <div data-orvix-tour-point="purchases-list:payment" className="border-t border-slate-200 pt-4 space-y-4 font-sans text-xs">
                   
                   <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 font-mono text-[11px] text-slate-600">
                     <div className="flex justify-between font-bold text-slate-700">

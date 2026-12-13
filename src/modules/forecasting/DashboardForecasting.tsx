@@ -243,7 +243,7 @@ export default function DashboardForecasting({
         </div>
 
         <button
-          onClick={handleGenerateClick}
+          data-orvix-tour-point="forecasting:generate" onClick={handleGenerateClick}
           disabled={loading}
           className="bg-slate-900 hover:bg-slate-800 text-white font-sans text-xs px-4 py-2.5 rounded-xl flex items-center justify-center space-x-2 border-none cursor-pointer transition-all active:scale-95 disabled:opacity-50 select-none shadow-sm"
         >
@@ -276,7 +276,7 @@ export default function DashboardForecasting({
             </p>
           </div>
           <button
-            onClick={handleGenerateClick}
+            data-orvix-tour-point="forecasting:generate" onClick={handleGenerateClick}
             className="inline-flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-5 py-3 rounded-xl border-none cursor-pointer shadow transition-all active:scale-95"
           >
             
@@ -340,7 +340,7 @@ export default function DashboardForecasting({
                   {/* 1M/3M/1Yr tabs selectors */}
                   <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
                     <button
-                      onClick={() => setProjectionTab('1Month')}
+                      data-orvix-tour-point="forecasting:period" onClick={() => setProjectionTab('1Month')}
                       className={`px-3 py-1.5 text-xs font-bold rounded-lg cursor-pointer transition-all ${
                         projectionTab === '1Month' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                       }`}
@@ -659,7 +659,7 @@ export default function DashboardForecasting({
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-800 uppercase tracking-tight">Auto-Drafted Inventory Replenishment</h3>
+                  <h3 data-orvix-tour-point="forecasting:stock" className="text-sm font-bold text-slate-800 uppercase tracking-tight">Auto-Drafted Inventory Replenishment</h3>
                   <p className="text-[11px] text-slate-450">Suggested stock changes</p>
                 </div>
                 
