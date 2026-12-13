@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import OrvixSplashMark, { ORVIX_SPLASH_MS } from './OrvixSplashMark';
 
 interface JasperSplashScreenProps {
   logoSrc?: string;
@@ -16,6 +17,7 @@ export default function JasperSplashScreen({
   const [visible, setVisible] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const finishRef = useRef(onFinish);
+  const isBrand = !logoSrc;
 
   useEffect(() => {
     finishRef.current = onFinish;
@@ -25,12 +27,15 @@ export default function JasperSplashScreen({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    const reduced = isBrand && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const screenDuration = isBrand ? (reduced ? 220 : ORVIX_SPLASH_MS) : duration;
     const enterTimer = window.setTimeout(() => setVisible(true), 40);
-    const exitTimer = window.setTimeout(() => setLeaving(true), Math.max(500, duration - 420));
+    const exitTimer = window.setTimeout(() => setLeaving(true),
+      isBrand ? screenDuration - (reduced ? 0 : 130) : Math.max(500, duration - 420));
     const finishTimer = window.setTimeout(() => {
       document.body.style.overflow = previousOverflow;
       finishRef.current?.();
-    }, duration);
+    }, screenDuration);
 
     return () => {
       window.clearTimeout(enterTimer);
@@ -38,7 +43,16 @@ export default function JasperSplashScreen({
       window.clearTimeout(finishTimer);
       document.body.style.overflow = previousOverflow;
     };
-  }, [duration]);
+  }, [duration, isBrand]);
+
+  if (isBrand) {
+    return (
+      <div role="status" aria-label="Loading Orvix" data-orvix-splash=""
+        className={`fixed inset-0 z-[9999] flex items-center justify-center bg-white transition-opacity duration-[130ms] motion-reduce:transition-none ${leaving ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
+        <OrvixSplashMark />
+      </div>
+    );
+  }
 
   return (
     <div

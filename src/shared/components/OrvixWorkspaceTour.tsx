@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Compass, Globe2, X } from 'lucide-react';
+import { ArrowRight, Check, X } from 'lucide-react';
 import { tourFunctions } from './orvix-workspace-tour-functions';
 import './orvix-workspace-tour.css';
 
@@ -33,13 +33,14 @@ type Props = {
   permissions: string[];
   onLanguage: (lang: 'sw' | 'en') => void;
   onMore: (open: boolean) => void;
+  onNavigate: (menu: string, section?: string) => void;
   onFinish: () => void;
 };
 type Spot = { top: number; left: number; width: number; height: number };
 type Position = { x: number; y: number; arrow: 'left' | 'right' | 'top' | 'bottom'; point: number };
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(min, value), Math.max(min, max));
 
-export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions, onLanguage, onMore, onFinish }: Props) {
+export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions, onLanguage, onMore, onNavigate, onFinish }: Props) {
   const sw = lang === 'sw';
   const [phase, setPhase] = useState<'language' | 'welcome' | 'steps'>('language');
   const choosingLanguage = phase === 'language';
@@ -51,8 +52,9 @@ export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions
   const [position, setPosition] = useState<Position | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const card = useRef<HTMLElement>(null);
-  const primary = useRef<HTMLButtonElement>(null);
-  const functionsList = useRef<HTMLUListElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const navigate = useRef(onNavigate);
+  useLayoutEffect(() => { navigate.current = onNavigate; }, [onNavigate]);
   const title = useId();
   const description = useId();
 
@@ -62,10 +64,22 @@ export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions
     ...(!desktop && moreSteps.length ? ['__more__' as const] : []),
     ...moreSteps,
   ];
-  const active = clamp(index, 0, steps.length - 1);
-  const step = steps[active];
-  const inMore = !intro && !desktop && step !== undefined && additional.includes(step);
-  const selector = !intro && step ? `[data-orvix-tour-anchor="${desktop ? 'desktop' : inMore ? 'more' : 'mobile'}:${step}"]` : null;
+  const guide = steps.flatMap(menu => {
+    const actions = tourFunctions[menu].filter(action => !action.permission || permissions.includes(action.permission));
+    return actions.length
+      ? actions.map(action => ({ menu, action }))
+      : [{ menu, action: { en: [menus[menu][0], menus[menu][1]] as const, sw: [menus[menu][2], menus[menu][3]] as const, section: undefined } }];
+  });
+  const active = clamp(index, 0, guide.length - 1);
+  const menu = guide[active]?.menu;
+  const action = guide[active]?.action;
+  const section = action?.section;
+  const inMore = !intro && !desktop && menu === '__more__';
+  const navSurface = desktop ? 'desktop' : menu === 'subscription-modal' ? 'more' : 'mobile';
+  const navSelector = !intro && menu ? `[data-orvix-tour-anchor="${navSurface}:${menu}"]` : null;
+  const detailSelector = !intro && section ? `[data-orvix-tour-detail="${menu}:${section}"]` : null;
+  const selector = detailSelector || navSelector;
+  const menuIndex = menu ? steps.indexOf(menu) + 1 : 0;
 
   useEffect(() => {
     const mq = matchMedia(xl);
@@ -85,17 +99,26 @@ export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions
     };
   }, []);
 
-  useLayoutEffect(() => onMore(inMore), [inMore, onMore]);
+  useLayoutEffect(() => onMore(inMore || (!intro && !desktop && menu === 'subscription-modal')), [inMore, intro, desktop, menu, onMore]);
   useEffect(() => {
-    if (functionsList.current) functionsList.current.scrollTop = 0;
-    primary.current?.focus({ preventScroll: true });
-  }, [step, phase]);
+    if (!intro && menu) navigate.current(menu, section);
+  }, [intro, menu, section]);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, [active, phase]);
 
   useLayoutEffect(() => {
     if (!selector) { setSpot(null); setPosition(null); return; }
     let frame = 0;
+    let anchor: HTMLElement | null = null;
+    setSpot(null);
+    setPosition(null);
     const draw = () => {
-      const el = document.querySelector<HTMLElement>(selector);
+      const el = Array.from(document.querySelectorAll<HTMLElement>(selector)).find(node => node.getClientRects().length);
+      if (el && el !== anchor) {
+        anchor = el;
+        el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+      }
       const panel = card.current;
       if (!el || !panel || !el.getClientRects().length) { setSpot(null); setPosition(null); return; }
       const label = el.dataset.orvixTourName;
@@ -106,7 +129,7 @@ export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions
       const left = Math.max(4, b.left - 4);
       const top = Math.max(4, b.top - 4);
       const right = Math.min(maxWidth - 4, b.right + 4);
-      const bottom = Math.min(maxHeight - 4, b.bottom + 4);
+      const bottom = Math.min(maxHeight - 4, b.bottom + 4, top + 78);
       if (right <= left || bottom <= top) { setSpot(null); setPosition(null); return; }
       setSpot({ top, left, width: right - left, height: bottom - top });
       const { width, height } = panel.getBoundingClientRect();
@@ -126,8 +149,10 @@ export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions
       }
     };
     const redraw = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(draw); };
-    document.querySelector<HTMLElement>(selector)?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     redraw();
+    const workspace = document.getElementById('workspace-content');
+    const contentObserver = new MutationObserver(redraw);
+    if (workspace && detailSelector) contentObserver.observe(workspace, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-orvix-tour-detail'] });
     const timers = [90, 200, 340].map(delay => window.setTimeout(redraw, delay));
     const observer = new ResizeObserver(redraw);
     if (card.current) observer.observe(card.current);
@@ -135,18 +160,17 @@ export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions
     window.addEventListener('scroll', redraw, true);
     return () => {
       observer.disconnect();
+      contentObserver.disconnect();
       cancelAnimationFrame(frame);
       timers.forEach(window.clearTimeout);
       window.removeEventListener('resize', redraw);
       window.removeEventListener('scroll', redraw, true);
     };
-  }, [selector, desktop, lang]);
+  }, [selector, desktop, lang, active, detailSelector]);
 
-  const last = active === steps.length - 1;
-  const words = step ? menus[step] : null;
-  const actions = step ? (tourFunctions[step] || [])
-    .filter(item => !item.permission || permissions.includes(item.permission))
-    .map(item => item[lang]) : [];
+  const last = active + 1 >= guide.length;
+  const words = action?.[lang];
+  const contextLabel = menu ? (namedAnchor?.selector === navSelector ? namedAnchor.label : menus[menu][sw ? 2 : 0]) : '';
   const advance = () => {
     if (choosingLanguage) return setPhase(welcome ? 'welcome' : 'steps');
     if (intro) return setPhase('steps');
@@ -162,18 +186,16 @@ export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions
         {!intro && position && <span className="orvix-tour-tip" data-side={position.arrow} aria-hidden="true"
           style={position.arrow === 'left' || position.arrow === 'right' ? { top: position.point } : { left: position.point }} />}
         <button type="button" className="orvix-tour-close" aria-label={sw ? 'Funga mwongozo' : 'Close guide'} onClick={onFinish}><X size={18} aria-hidden="true" /></button>
-        <div className="orvix-tour-icon">
-          {choosingLanguage ? <Globe2 size={19} aria-hidden="true" /> : <Compass size={19} aria-hidden="true" />}
-        </div>
-        {!intro && <p className="orvix-tour-count">{sw ? 'Hatua' : 'Step'} {active + 1} / {steps.length}</p>}
-        <h2 id={title}>{choosingLanguage
-          ? (sw ? 'Chagua lugha' : 'Choose your language')
+        {intro && <img className="orvix-tour-brand" src="/pwa/orvix-v2/icon-192.png" alt="ORVIX" width="32" height="32" />}
+        {!intro && <p className="orvix-tour-count"><span>{contextLabel}</span><span>{menuIndex}/{steps.length}</span></p>}
+        <h2 id={title} ref={heading} tabIndex={-1}>{choosingLanguage
+          ? (sw ? 'Chagua lugha' : 'Choose a language')
           : intro ? (sw ? 'Karibu ORVIX' : 'Welcome to ORVIX')
-          : (namedAnchor?.selector === selector ? namedAnchor?.label : words?.[sw ? 2 : 0])}</h2>
+          : words?.[0]}</h2>
         <p id={description}>{choosingLanguage
-          ? (sw ? 'Mfumo na mwongozo vitatumia lugha utakayochagua.' : 'ORVIX and this guide will use the language you choose.')
-          : intro ? (sw ? 'Mwongozo huu unaonyesha kila menyu unayoweza kufungua na kazi zake.' : 'Explore the menus available to your account and see what you can do in each one.')
-          : words?.[sw ? 3 : 1]}</p>
+          ? (sw ? 'ORVIX itatumia lugha hii.' : 'ORVIX will use this language.')
+          : intro ? (sw ? 'Tembea kwenye menyu, hatua kwa hatua.' : 'Explore your menus, one step at a time.')
+          : words?.[1]}</p>
         {choosingLanguage && (
           <div className="orvix-tour-languages" role="group" aria-label={sw ? 'Lugha ya ORVIX' : 'ORVIX language'}>
             {(['en', 'sw'] as const).map(value => (
@@ -184,23 +206,14 @@ export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions
             ))}
           </div>
         )}
-        {!intro && actions.length > 0 && (
-          <div className="orvix-tour-functions">
-            <h3>{sw ? 'Kazi za menyu hii' : 'What you can do here'} <span>{actions.length}</span></h3>
-            <ul className="orvix-tour-function-list" ref={functionsList} tabIndex={0}
-              aria-label={sw ? 'Kazi za menyu hii' : 'Menu functions'}>
-              {actions.map(([label, explanation]) => <li key={label}><strong>{label}</strong><span>{explanation}</span></li>)}
-            </ul>
-          </div>
-        )}
         <div className="orvix-tour-actions">
           <button type="button" className="orvix-tour-secondary" onClick={onFinish}>{sw ? 'Ruka' : 'Skip'}</button>
           {!intro && active > 0 && <button type="button" className="orvix-tour-secondary" onClick={() => setIndex(active - 1)}>{sw ? 'Nyuma' : 'Back'}</button>}
-          <button ref={primary} type="button" className="orvix-tour-primary"
+          <button type="button" className="orvix-tour-primary"
             onClick={advance}>
-            {choosingLanguage ? (sw ? 'Endelea kwa Kiswahili' : 'Continue in English')
+            {choosingLanguage ? (sw ? 'Endelea' : 'Continue')
               : intro ? (sw ? 'Anza mwongozo' : 'Start tour')
-              : last ? (sw ? 'Maliza' : 'Done') : (sw ? 'Endelea' : 'Next')}
+              : last ? (sw ? 'Maliza' : 'Done') : (sw ? 'Inayofuata' : 'Next')}
             {!last || intro ? <ArrowRight size={16} aria-hidden="true" /> : null}
           </button>
         </div>

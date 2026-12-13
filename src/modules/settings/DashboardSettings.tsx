@@ -26,6 +26,7 @@ interface DashboardSettingsProps {
   expenses?: Expense[];
   deliveries?: Delivery[];
   onReplayTour?: () => void;
+  tourSection?: string;
   initialSubTab?: 'account' | 'product-store' | 'invoice-settings' | 'roles' | 'notifications' | 'branches';
 }
 
@@ -110,7 +111,8 @@ export default function DashboardSettings({
   expenses = [],
   deliveries = [],
   initialSubTab,
-  onReplayTour
+  onReplayTour,
+  tourSection
 }: DashboardSettingsProps) {
   const { isDark, toggleTheme } = useTheme();
   // Written out per-language directly (not left to the app's automatic
@@ -126,6 +128,17 @@ export default function DashboardSettings({
   const [activeSubTab, setActiveSubTab] = useState<'account' | 'product-store' | 'invoice-settings' | 'roles' | 'notifications' | 'branches'>(initialSubTab || 'account');
   const [isMobileSettingsMenuOpen, setIsMobileSettingsMenuOpen] = useState(true);
   const [settingsSearchTerm, setSettingsSearchTerm] = useState('');
+  useEffect(() => {
+    switch (tourSection) {
+      case 'account': case 'logo': case 'payment': case 'product-store': case 'invoice-settings':
+      case 'roles': case 'notifications': case 'branches':
+        setActiveSubTab(tourSection === 'logo' || tourSection === 'payment' ? 'account' : tourSection);
+        setIsMobileSettingsMenuOpen(false);
+        document.getElementById('workspace-content')?.scrollTo({ top: 0 });
+        break;
+    }
+  }, [tourSection]);
+
   
   // Temporary states for local forms to avoid writing directly to parent state until saved
   const [companyForm, setCompanyForm] = useState<CompanySettings>(() => {
@@ -1017,13 +1030,13 @@ export default function DashboardSettings({
         </div>
 
         {/* Content Panel Frame */}
-        <div className={`${isMobileSettingsMenuOpen ? 'hidden md:block' : 'block'} settings-content-panel min-w-0 space-y-5 md:col-start-2 xl:col-span-3 xl:col-start-auto xl:space-y-6`}>
+        <div data-orvix-tour-detail={activeSubTab !== 'account' ? `settings:${activeSubTab}` : undefined} className={`${isMobileSettingsMenuOpen ? 'hidden md:block' : 'block'} settings-content-panel min-w-0 space-y-5 md:col-start-2 xl:col-span-3 xl:col-start-auto xl:space-y-6`}>
           
           {/* TAB 1: COMPANY SETTINGS */}
           {activeSubTab === 'account' && (
             <div className="bg-white rounded-2xl md:rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-6 shadow-sm">
               <div className="border-b border-slate-100 pb-4">
-                <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider font-mono">🏢 {isSw ? 'Mipangilio ya Akaunti' : 'Account Settings'}</h3>
+                <h3 data-orvix-tour-detail="settings:account" className="text-sm font-bold text-slate-800 uppercase tracking-wider font-mono">🏢 {isSw ? 'Mipangilio ya Akaunti' : 'Account Settings'}</h3>
                 <p className="text-xs text-slate-500 mt-1 font-sans">
                   {isSw
                     ? 'Taarifa za biashara yako, namba za kodi, sarafu, nembo, na njia za malipo.'
@@ -1265,7 +1278,7 @@ export default function DashboardSettings({
               {/* Daymode & Darkmode Logo uploads split */}
               <div className="border-t border-slate-100 pt-5 space-y-4">
                 <div>
-                  <h4 className="text-xs font-bold uppercase text-slate-700 font-mono tracking-wider">🎨 {isSw ? 'Nembo ya Biashara' : 'Business Logo'}</h4>
+                  <h4 data-orvix-tour-detail="settings:logo" className="text-xs font-bold uppercase text-slate-700 font-mono tracking-wider">🎨 {isSw ? 'Nembo ya Biashara' : 'Business Logo'}</h4>
                   <p className="text-[10.5px] text-slate-500 mt-0.5 font-sans leading-relaxed">
                     {isSw ? 'Pakia nembo yako kwa mandhari nyeupe na nyeusi.' : 'Upload a logo for light and dark mode.'}
                   </p>
@@ -1398,7 +1411,7 @@ export default function DashboardSettings({
                 <div>
                   <h4 className="text-xs font-bold uppercase text-slate-700 font-mono flex items-center space-x-2">
                     <CreditCard className="w-4 h-4 text-slate-500" />
-                    <span>{isSw ? 'Njia za Malipo' : 'Payment Methods'}</span>
+                    <span data-orvix-tour-detail="settings:payment">{isSw ? 'Njia za Malipo' : 'Payment Methods'}</span>
                   </h4>
                   <p className="text-[10.5px] text-slate-500 leading-relaxed font-sans mt-0.5">
                     {isSw ? 'Ongeza njia za malipo.' : 'Add payment methods.'}

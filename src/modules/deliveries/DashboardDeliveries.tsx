@@ -86,6 +86,7 @@ function DeliveryMotorcycleIcon({ className, size = 18 }: { className?: string; 
 }
 
 interface DashboardDeliveriesProps {
+  tourSection?: string;
   activeTenant: Tenant;
   deliveries: Delivery[];
   riders: DeliveryRider[];
@@ -117,6 +118,7 @@ interface DashboardDeliveriesProps {
 }
 
 export default function DashboardDeliveries({
+  tourSection,
   activeTenant,
   deliveries,
   riders,
@@ -139,12 +141,13 @@ export default function DashboardDeliveries({
   activeBranch
 }: DashboardDeliveriesProps) {
   const [activeSubTab, setActiveSubTab] = useState<'queue' | 'riders' | 'notes' | 'accounting'>('queue');
-  
   useEffect(() => {
-    if (defaultSubTab) {
+    if (tourSection === 'queue' || tourSection === 'riders' || tourSection === 'notes' || tourSection === 'accounting') {
+      setActiveSubTab(tourSection);
+    } else if (defaultSubTab) {
       setActiveSubTab(defaultSubTab);
     }
-  }, [defaultSubTab]);
+  }, [defaultSubTab, tourSection]);
 
   const handleSubTabChange = (tab: 'queue' | 'riders' | 'notes' | 'accounting') => {
     setActiveSubTab(tab);
@@ -926,7 +929,7 @@ Vehicle Plate Number: ${plateNumber}
         {/* Desktop sub-tab navigation */}
         <div className="hidden xl:flex bg-slate-50 border-t border-slate-200 p-2 gap-2 overflow-x-auto">
           <button
-            onClick={() => handleSubTabChange('queue')}
+            data-orvix-tour-detail={activeSubTab === 'queue' ? 'deliveries:queue' : undefined} onClick={() => handleSubTabChange('queue')}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all select-none cursor-pointer flex items-center space-x-1.5 whitespace-nowrap ${
               activeSubTab === 'queue'
                 ? 'bg-white text-emerald-700 font-black shadow-sm border border-slate-200'
@@ -937,7 +940,7 @@ Vehicle Plate Number: ${plateNumber}
             <span>Dispatch Jobs ({deliveries.length})</span>
           </button>
           <button
-            onClick={() => handleSubTabChange('riders')}
+            data-orvix-tour-detail={activeSubTab === 'riders' ? 'deliveries:riders' : undefined} onClick={() => handleSubTabChange('riders')}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all select-none cursor-pointer flex items-center space-x-1.5 whitespace-nowrap ${
               activeSubTab === 'riders'
                 ? 'bg-white text-emerald-700 font-black shadow-sm border border-slate-200'
@@ -948,7 +951,7 @@ Vehicle Plate Number: ${plateNumber}
             <span>Shop Rider Crew ({activeRiders.length})</span>
           </button>
           <button
-            onClick={() => handleSubTabChange('notes')}
+            data-orvix-tour-detail={activeSubTab === 'notes' ? 'deliveries:notes' : undefined} onClick={() => handleSubTabChange('notes')}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all select-none cursor-pointer flex items-center space-x-1.5 whitespace-nowrap ${
               activeSubTab === 'notes'
                 ? 'bg-white text-emerald-700 font-black shadow-sm border border-slate-200'
@@ -959,7 +962,7 @@ Vehicle Plate Number: ${plateNumber}
             <span>Create Delivery Note</span>
           </button>
           <button
-            onClick={() => handleSubTabChange('accounting')}
+            data-orvix-tour-detail={activeSubTab === 'accounting' ? 'deliveries:accounting' : undefined} onClick={() => handleSubTabChange('accounting')}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all select-none cursor-pointer flex items-center space-x-1.5 whitespace-nowrap ${
               activeSubTab === 'accounting'
                 ? 'bg-white text-emerald-700 font-black shadow-sm border border-slate-200'
@@ -985,7 +988,7 @@ Vehicle Plate Number: ${plateNumber}
               return (
                 <button
                   key={tab.id}
-                  onClick={() => handleSubTabChange(tab.id)}
+                  data-orvix-tour-detail={activeSubTab === tab.id ? `deliveries:${tab.id}` : undefined} onClick={() => handleSubTabChange(tab.id)}
                   className={`basis-0 flex-1 min-w-0 min-h-[44px] sm:min-h-[48px] rounded-xl border flex flex-row items-center justify-center gap-1.5 text-[10px] font-black transition-all ${
                     isActive
                       ? 'bg-emerald-500 text-white border-emerald-500 shadow-md'

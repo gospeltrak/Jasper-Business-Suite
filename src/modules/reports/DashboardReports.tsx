@@ -19,6 +19,7 @@ const saleProductRevenue = (s: any): number =>
   s.productTotal !== undefined ? s.productTotal : (s.total - (s.deliveryCost || 0));
 
 interface DashboardReportsProps {
+  tourSection?: string;
   activeTenant: Tenant;
   products: Product[];
   sales: Sale[];
@@ -67,6 +68,7 @@ export default function DashboardReports({
   systemSettings,
   headerSearchQuery = '',
   activeBranch,
+  tourSection,
 }: DashboardReportsProps) {
   const currency = activeTenant.currency;
 
@@ -81,6 +83,15 @@ export default function DashboardReports({
       setReportTab('sales-report');
     }
   }, [defaultTab, rolePermissions]);
+
+  useEffect(() => {
+    switch (tourSection) {
+      case 'p&l': if (rolePermissions?.reportsProfitCogs?.read !== false) setReportTab(tourSection); break;
+      case 'sales-report': case 'inventory': case 'expenses': case 'money-bank':
+      case 'product-monitoring': case 'deliveries': case 'purchases-report': case 'stock-adjustment':
+        setReportTab(tourSection);
+    }
+  }, [tourSection, rolePermissions?.reportsProfitCogs?.read]);
 
   const [startDateStr, setStartDateStr] = useState(() => {
     const d = new Date();
@@ -959,6 +970,7 @@ export default function DashboardReports({
             ].map((tab, i) => (
               <button
                 key={tab.id}
+                data-orvix-tour-detail={reportTab === tab.id ? `reports:${tab.id}` : undefined}
                 onClick={() => setReportTab(tab.id as any)}
                 className={`px-3 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap ${
                   reportTab === tab.id
@@ -989,6 +1001,7 @@ export default function DashboardReports({
             type="text"
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
+            data-orvix-tour-detail="reports:filters"
             placeholder="Search reports..."
             className="w-full bg-slate-50 border border-slate-200 pl-9 pr-4 py-2 rounded-xl text-xs focus:outline-none focus:border-emerald-500"
           />

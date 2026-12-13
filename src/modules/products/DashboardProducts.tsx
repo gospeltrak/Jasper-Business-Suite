@@ -60,6 +60,7 @@ const PharmacyPositiveIntegerInput: React.FC<{ value: number; onCommit: (value: 
 };
 
 interface DashboardProductsProps {
+  tourSection?: string;
   activeTenant: Tenant;
   products: Product[];
   systemSettings?: SystemSettings;
@@ -175,6 +176,7 @@ export default function DashboardProducts({
   onDeleteProduct,
   onUpdateProducts,
   subscriptionStatus,
+  tourSection,
   onTriggerUpgrade
 }: DashboardProductsProps) {
   const currency = activeTenant.currency;
@@ -1267,6 +1269,14 @@ export default function DashboardProducts({
       setLabelSearchQuery('');
     }
   };
+
+  useEffect(() => {
+    if (tourSection === 'add-product') handleTabSwitch('catalog');
+    else if (tourSection === 'catalog' || tourSection === 'category' || tourSection === 'brand' || tourSection === 'labels') {
+      handleTabSwitch(tourSection);
+    }
+  }, [tourSection]);
+
 
   // 1. DYNAMIC IMAGE PROCESSING CANVAS ENGINE
   // Compresses, crop/fit on 500x500 box, separates foreground, and aligns standard catalog branding
@@ -3042,6 +3052,7 @@ export default function DashboardProducts({
           return (
             <button
               key={tab.id}
+              data-orvix-tour-detail={active ? `products:${tab.id}` : undefined}
               onClick={() => handleTabSwitch(tab.id as any)}
               className="relative flex min-w-0 flex-col items-center justify-center py-2.5 px-1 sm:py-3 sm:px-2 rounded-xl sm:rounded-2xl text-center transition-all active:scale-95"
               style={{
@@ -3077,6 +3088,7 @@ export default function DashboardProducts({
           return (
             <button
               key={tab.id}
+              data-orvix-tour-detail={active ? `products:${tab.id}` : undefined}
               onClick={() => handleTabSwitch(tab.id as any)}
               className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all"
               style={{
@@ -3115,7 +3127,7 @@ export default function DashboardProducts({
                 <button
                   type="button"
                   aria-label={isOpen ? 'Close new product form' : 'Open new product form'}
-                  onClick={() => setIsOpen(!isOpen)}
+                  data-orvix-tour-detail="products:add-product" onClick={() => setIsOpen(!isOpen)}
                   className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 active:scale-95"
                   style={{ background: isOpen ? '#ef4444' : '#22c55e' }}
                 >
@@ -3259,7 +3271,7 @@ export default function DashboardProducts({
                   </div>
                 )}
 
-                <button onClick={() => setIsOpen(!isOpen)}
+                <button data-orvix-tour-detail="products:add-product" onClick={() => setIsOpen(!isOpen)}
                   className="h-9 px-4 flex items-center gap-1.5 rounded-xl text-white text-xs font-bold transition-colors shadow-sm"
                   style={{ background: isOpen ? '#ef4444' : '#22c55e' }}>
                   {isOpen ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}

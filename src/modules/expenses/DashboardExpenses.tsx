@@ -9,6 +9,7 @@ import { formatLocalDate, localDateToIso, timestampToLocalDate } from '../../sha
 
 
 interface DashboardExpensesProps {
+  tourSection?: string;
   activeTenant: Tenant;
   expenses: Expense[];
   onAddExpense: (expense: Expense) => void | boolean | Promise<void | boolean>;
@@ -22,6 +23,7 @@ interface DashboardExpensesProps {
 }
 
 export default function DashboardExpenses({ 
+  tourSection,
   activeTenant, 
   expenses = [], 
   onAddExpense,
@@ -42,6 +44,12 @@ export default function DashboardExpenses({
 
   // State for submenu nav tabs: 'list' | 'categories' | 'add'
   const [subTab, setSubTab] = useState<'list' | 'categories' | 'add'>('list');
+  useEffect(() => {
+    switch (tourSection) {
+      case 'list': case 'categories': case 'add': if (tourSection !== 'add' || canCreate) setSubTab(tourSection); break;
+    }
+  }, [tourSection, canCreate]);
+
   const [expenseActionItem, setExpenseActionItem] = useState<Expense | null>(null);
   const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
   const [isReceiptPreviewOpen, setIsReceiptPreviewOpen] = useState(false);
@@ -675,7 +683,7 @@ export default function DashboardExpenses({
             <button
               key={tab.id}
               type="button"
-              onClick={() => setSubTab(tab.id)}
+              data-orvix-tour-detail={subTab === tab.id ? `expenses:${tab.id}` : undefined} onClick={() => setSubTab(tab.id)}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer border-none ${
                 isAdd
                   ? isActive

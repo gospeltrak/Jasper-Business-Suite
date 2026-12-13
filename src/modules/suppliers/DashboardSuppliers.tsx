@@ -1,8 +1,9 @@
-import { useState, FormEvent } from 'react';
+import { useState, useEffect, FormEvent } from 'react';
 import { Supplier, Purchase, Product, Sale, Tenant } from '../../types';
 import { Phone, Mail, User, Plus, X, Award, Truck, Search, Store, Calendar, Receipt } from "lucide-react";
 
 interface DashboardSuppliersProps {
+  tourSection?: string;
   suppliers: Supplier[];
   onAddSupplier: (sup: Supplier) => void | Promise<boolean>;
   purchases: Purchase[];
@@ -12,6 +13,7 @@ interface DashboardSuppliersProps {
 }
 
 export default function DashboardSuppliers({
+  tourSection,
   suppliers,
   onAddSupplier,
   purchases,
@@ -20,6 +22,12 @@ export default function DashboardSuppliers({
   activeTenant
 }: DashboardSuppliersProps) {
   const [activePartnerTab, setActivePartnerTab] = useState<'suppliers' | 'performance' | 'customers'>('suppliers');
+  useEffect(() => {
+    switch (tourSection) {
+      case 'suppliers': case 'performance': case 'customers': setActivePartnerTab(tourSection); break;
+    }
+  }, [tourSection]);
+
   const [isOpen, setIsOpen] = useState(false);
   const [name, setName] = useState('');
   const [contactPerson, setContactPerson] = useState('');
@@ -200,7 +208,7 @@ export default function DashboardSuppliers({
         ].map(tab => (
           <button
             key={tab.id}
-            onClick={() => { setActivePartnerTab(tab.id as any); setSearchQuery(''); }}
+            data-orvix-tour-detail={activePartnerTab === tab.id ? `suppliers:${tab.id}` : undefined} onClick={() => { setActivePartnerTab(tab.id as any); setSearchQuery(''); }}
             className={`flex-1 sm:flex-initial px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap ${
               activePartnerTab === tab.id
                 ? 'bg-white text-slate-900 shadow-sm'

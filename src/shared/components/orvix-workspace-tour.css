@@ -1,6 +1,6 @@
 .orvix-tour {
   --orvix-tour-green: #008751;
-  --orvix-tour-dim: rgb(10 18 15 / .52);
+  --orvix-tour-dim: rgb(10 18 15 / .42);
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
   border: 0; margin: 0; padding: 0; overflow: hidden; color: #142019; background: transparent;
 }
@@ -14,7 +14,7 @@
   position: absolute; width: min(320px, calc(100% - 24px));
   max-height: calc(100dvh - 24px); overflow-y: auto;
   border: 1px solid #dce5df; border-radius: 12px; background: #fff;
-  padding: 16px; box-sizing: border-box; color: #142019;
+  padding: 19px; box-sizing: border-box; color: #142019;
 }
 .orvix-tour-card:has(.orvix-tour-tip) { overflow: visible; }
 .orvix-tour-card[data-center] { top: 50%; left: 50%; translate: -50% -50%; }
@@ -22,12 +22,13 @@
 .orvix-tour-tip[data-side="left"] { left: -7px; translate: 0 -50%; border-left: 1px solid #dce5df; border-bottom: 1px solid #dce5df; }
 .orvix-tour-tip[data-side="top"] { top: -7px; translate: -50% 0; border-left: 1px solid #dce5df; border-top: 1px solid #dce5df; }
 .orvix-tour-tip[data-side="bottom"] { bottom: -7px; translate: -50% 0; border-right: 1px solid #dce5df; border-bottom: 1px solid #dce5df; }
-.orvix-tour-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: #fff; background: var(--orvix-tour-green); }
+.orvix-tour-brand { display: block; width: 32px; height: 32px; object-fit: contain; }
 .orvix-tour-close { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; height: 40px; width: 40px; border: 0; background: transparent; color: #394b41; cursor: pointer; }
-.orvix-tour h2 { margin: 8px 0 4px; font-size: 18px; line-height: 1.3; font-weight: 650; }
-.orvix-tour p { margin: 0; color: #405148; font-size: 13px; line-height: 1.55; }
-.orvix-tour .orvix-tour-count { margin: 8px 0 -4px; color: #405148; font-size: 11px; }
-.orvix-tour-actions { margin-top: 13px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.orvix-tour h2 { margin: 8px 0 7px; font-size: 18px; line-height: 1.3; font-weight: 650; outline: none; }
+.orvix-tour p { margin: 0; color: #405148; font-size: 14px; line-height: 1.55; }
+.orvix-tour .orvix-tour-count { display: flex; align-items: center; gap: 8px; margin: 0; padding-right: 26px; color: #405148; font-size: 11px; font-weight: 600; }
+.orvix-tour-count span + span { border-left: 1px solid #dce5df; padding-left: 8px; }
+.orvix-tour-actions { margin-top: 15px; display: flex; align-items: center; gap: 4px; }
 .orvix-tour-actions button { min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .orvix-tour-primary { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; color: #fff; background: var(--orvix-tour-green); }
 .orvix-tour-primary:hover { background: #006c41; }
@@ -43,15 +44,3 @@ html[data-orvix-tour-open] .orvix-install-fab { visibility: hidden; }
   color: #142019; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .orvix-tour-languages button[aria-pressed="true"] { border-color: #008751; color: #00623b; box-shadow: inset 0 0 0 1px #008751; }
-.orvix-tour-functions { margin-top: 12px; border-top: 1px solid #e4ece7; padding-top: 9px; }
-.orvix-tour-functions h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 4px; font-size: 12px; font-weight: 650; }
-.orvix-tour-functions h3 span { color: #486254; font-variant-numeric: tabular-nums; }
-.orvix-tour-function-list {
-  max-height: min(155px, 25dvh); margin: 0; padding: 0 4px 0 0; overflow-y: auto;
-  overscroll-behavior: contain; list-style: none; scrollbar-width: thin;
-}
-.orvix-tour-function-list li { display: flex; flex-direction: column; gap: 2px; padding: 5px 0; }
-.orvix-tour-function-list li + li { border-top: 1px solid #eff4f1; }
-.orvix-tour-function-list strong { color: #142019; font-size: 12px; line-height: 1.4; font-weight: 650; }
-.orvix-tour-function-list li span { color: #405148; font-size: 12px; line-height: 1.4; }
-.orvix-tour-function-list:focus-visible { outline: 2px solid #005b35; outline-offset: 1px; }

@@ -10,6 +10,7 @@ import { formatLocalDate } from '../../shared/utils/localDate';
 import { Landmark, Wallet, Coins, Calendar, ArrowRight, ArrowUpRight, ArrowDownRight, Plus, CheckCircle, Search, Clock, User, Download, AlertCircle, ChevronRight, FileText, RefreshCw, PlusCircle, Send, BarChart3, Eye, X } from "lucide-react";
 
 interface DashboardCashBankProps {
+  tourSection?: string;
   activeTenant: Tenant;
   sales: Sale[];
   expenses: Expense[];
@@ -23,6 +24,7 @@ interface DashboardCashBankProps {
 }
 
 export default function DashboardCashBank({ 
+  tourSection,
   activeTenant, 
   sales, 
   expenses,
@@ -40,6 +42,12 @@ export default function DashboardCashBank({
   const ALL_TIME_START = '2000-01-01';
   // Mobile-only section tabs
   const [mobileSectionTab, setMobileSectionTab] = useState<'overview' | 'accounts' | 'transfer' | 'audit'>('overview');
+  useEffect(() => {
+    switch (tourSection) {
+      case 'overview': case 'accounts': case 'transfer': case 'audit': setMobileSectionTab(tourSection); break;
+    }
+  }, [tourSection]);
+
 
   // On mount: migrate any existing channels from dedicated onlineStorage key into systemSettings
   // This ensures existing user data is not lost when moving to new persistence model
@@ -792,7 +800,7 @@ export default function DashboardCashBank({
           ] as const).filter(tab => tab.id !== 'transfer' || canTransfer).map(tab => {
             const active = mobileSectionTab === tab.id;
             return (
-              <button key={tab.id} type="button" onClick={() => setMobileSectionTab(tab.id)}
+              <button key={tab.id} type="button" data-orvix-tour-detail={mobileSectionTab === tab.id ? `cash-bank-matrix:${tab.id}` : undefined} onClick={() => setMobileSectionTab(tab.id)}
                 className="flex-1 flex flex-col items-center justify-center py-2.5 rounded-xl gap-0.5"
                 style={{background:active?'#0f172a':'transparent'}}>
                 <span style={{color:active?'#34d399':'#94a3b8'}}>{tab.icon}</span>

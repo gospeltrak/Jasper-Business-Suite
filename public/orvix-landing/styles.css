@@ -137,3 +137,5 @@ footer address{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;g
 h1,h2,.logo,.btn,.lucy button,.receipt>span,.pay-card b,.metrics b,.package-price strong,.package-price small{font-family:'Poppins',Inter,"Segoe UI",Arial,sans-serif}
 h1{font-weight:600}
 .hero-copy h1 em,.hero-message h1 em{color:var(--green)}
+
+.orvix-official-logo img{display:block;width:108px;height:auto;flex:none}

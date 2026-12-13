@@ -2065,6 +2065,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         for (const node of changedList) {
           // An added container already includes its new descendants.
           if (changedList.some(other => other !== node && other.contains(node))) continue;
+          // The guided tour owns its bilingual copy. A direct text mutation
+          // can be queued without its translate="no" dialog ancestor.
+          const element = node instanceof Element ? node : node.parentElement;
+          if (element?.closest('dialog.orvix-tour[translate="no"]')) continue;
           translateNode(node, affiliateRouteLanguage());
         }
       } finally {

@@ -208,6 +208,7 @@ const getSaleProfit = (sale: Sale) => {
 };
 
 export default function DashboardStaff({
+  tourSection,
   systemSettings,
   onUpdateSettings,
   sales,
@@ -219,6 +220,7 @@ export default function DashboardStaff({
   payrollEnabled,
   canPayPayroll,
 }: {
+  tourSection?: string;
   systemSettings: SystemSettings;
   onUpdateSettings: (s: SystemSettings) => Promise<boolean> | void;
   sales: Sale[];
@@ -232,6 +234,12 @@ export default function DashboardStaff({
 }) {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'list' | 'register' | 'reports'>('list');
+  useEffect(() => {
+    switch (tourSection) {
+      case 'list': case 'register': case 'reports': setActiveTab(tourSection); break;
+    }
+  }, [tourSection]);
+
   const [staffList, setStaffList] = useState<StaffSettings[]>(systemSettings.staffs || []);
   const [staffStatuses, setStaffStatuses] = useState<Record<string, boolean>>({});
   const [sessionLogs, setSessionLogs] = useState<StaffSessionRecord[]>([]);
@@ -1231,7 +1239,7 @@ export default function DashboardStaff({
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id as typeof activeTab)}
+              data-orvix-tour-detail={activeTab === tab.id ? `staff-members:${tab.id}` : undefined} onClick={() => setActiveTab(tab.id as typeof activeTab)}
               className={`min-h-[44px] flex-1 md:flex-none rounded-xl px-4 text-xs font-black inline-flex items-center justify-center gap-2 transition-all whitespace-nowrap ${
                 activeTab === tab.id ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-950'
               }`}

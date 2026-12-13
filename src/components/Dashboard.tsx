@@ -435,6 +435,8 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   
   const [moreMenuOpen, setMoreMenuOpen] = useState<boolean>(false);
+  const [tourSection, setTourSection] = useState<string>();
+  const [tourReturnTab, setTourReturnTab] = useState<string>();
   const [workspaceTour, setWorkspaceTour] = useState<'welcome' | 'replay' | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState<boolean>(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -3475,7 +3477,18 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
     seenWorkspaceTours.add(tourKey);
     try { localStorage.setItem(tourKey, '1'); } catch { /* No persistence in restricted browsers. */ }
     setMoreMenuOpen(false);
+    if (tourReturnTab && isTabAllowed(tourReturnTab)) setActiveTab(tourReturnTab);
+    setTourReturnTab(undefined);
+    setTourSection(undefined);
     setWorkspaceTour(null);
+  };
+
+  const navigateTour = (menu: string, section?: string) => {
+    setTourSection(undefined);
+    if (menu === '__more__' || menu === 'subscription-modal' || !isTabAllowed(menu)) return;
+    if (menu !== activeTab) document.getElementById('workspace-content')?.scrollTo({ top: 0 });
+    setActiveTab(menu);
+    setTourSection(section);
   };
 
   if (user.isDuress) {
@@ -4350,6 +4363,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
           {/* TAB ROOT: Inventory Products catalogs */}
           {activeTab === 'products' && (
             <DashboardProducts 
+              tourSection={workspaceTour ? tourSection : undefined}
               activeTenant={activeTenant}
               products={activeProducts}
               systemSettings={systemSettings}
@@ -4375,6 +4389,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
           {/* TAB ROOT: Supplier entities management */}
           {activeTab === 'suppliers' && (
             <DashboardSuppliers
+              tourSection={workspaceTour ? tourSection : undefined}
               suppliers={activeSuppliers}
               onAddSupplier={handleCreateSupplier}
               purchases={activePurchases}
@@ -4403,6 +4418,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
           {/* TAB ROOT: Deliveries & Logistics tracker */}
           {activeTab === 'deliveries' && (
             <DashboardDeliveries 
+              tourSection={workspaceTour ? tourSection : undefined}
               activeTenant={activeTenant}
               deliveries={activeDeliveries}
               riders={activeRiders}
@@ -4460,6 +4476,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
           {/* TAB ROOT: Comprehensive financial reports and branch audits */}
           {activeTab === 'reports' && (
             <DashboardReports 
+              tourSection={workspaceTour ? tourSection : undefined}
               activeTenant={activeTenant}
               products={activeProducts}
               sales={activeSales}
@@ -4478,6 +4495,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
           {/* TAB ROOT: High-Fidelity Sales Receipts History list */}
           {activeTab === 'sales-list' && (
             <DashboardSalesList
+              tourSection={workspaceTour ? tourSection : undefined}
               activeTenant={activeTenant}
               sales={activeSales}
               onUpdateSales={handleUpdateSales}
@@ -4501,6 +4519,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
           {/* TAB ROOT: Operating Expenses Logging Journal */}
           {activeTab === 'expenses' && (
             <DashboardExpenses 
+              tourSection={workspaceTour ? tourSection : undefined}
               activeTenant={activeTenant}
               expenses={activeExpenses}
               onAddExpense={handleAddExpense}
@@ -4549,6 +4568,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
           {/* TAB ROOT: Money & Bank Balance Matrix (Double-Entry Treasury Ledger) */}
           {activeTab === 'cash-bank-matrix' && (currentPermissions?.cashAndBank?.read ? (
             <DashboardCashBank
+              tourSection={workspaceTour ? tourSection : undefined}
               key={`${activeTenant.id}:${activeBranchSelection.activeScope}:${activeBranchSelection.activeBranchId || 'all'}`}
               activeTenant={activeTenant}
               sales={activeSales}
@@ -4575,6 +4595,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
           {/* TAB ROOT: Staff */}
           {activeTab === 'staff-members' && (
             <DashboardStaff 
+              tourSection={workspaceTour ? tourSection : undefined}
               systemSettings={{
                 ...systemSettings,
                 staffs: scopeBranchRecords<NonNullable<SystemSettings['staffs']>[number]>(
@@ -4610,10 +4631,11 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
           {/* TAB ROOT: System Settings */}
           {activeTab === 'settings' && (
             <DashboardSettings
+              tourSection={workspaceTour ? tourSection : undefined}
               activeTenant={activeTenant}
               systemSettings={systemSettings}
               initialSubTab={settingsInitialSubTab}
-              onReplayTour={tourEligible ? () => setWorkspaceTour('replay') : undefined}
+              onReplayTour={tourEligible ? () => { setTourReturnTab(activeTab); setWorkspaceTour('replay'); } : undefined}
               onSaveSettings={(updated) => {
                 if (blockOfflineBusinessWrite('settings save')) return Promise.resolve(false);
                 // Report alert preferences need the actual database outcome, not
@@ -5274,7 +5296,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
       {tourEligible && workspaceTour && (
         <React.Suspense fallback={null}>
           <OrvixWorkspaceTour key={tourKey} lang={lang} welcome={workspaceTour === 'welcome'}
-            allowed={tourAllowed} permissions={tourPermissions} onLanguage={setLang} onMore={setMoreMenuOpen} onFinish={endWorkspaceTour} />
+            allowed={tourAllowed} permissions={tourPermissions} onLanguage={setLang} onMore={setMoreMenuOpen} onNavigate={navigateTour} onFinish={endWorkspaceTour} />
         </React.Suspense>
       )}
       {canAccessNotificationInbox && <NotificationCenterModal

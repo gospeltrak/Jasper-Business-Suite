@@ -137,6 +137,7 @@ const DEFAULT_SETTLEMENTS: TillSettlement[] = [
 ];
 
 interface DashboardSalesListProps {
+  tourSection?: string;
   activeTenant: Tenant;
   sales: Sale[];
   onUpdateSales?: (updatedSales: Sale[]) => Promise<boolean> | boolean;
@@ -204,6 +205,7 @@ const mergeDocumentsForSync = (incoming: SalesDocument[], current: SalesDocument
 };
 
 export default function DashboardSalesList({
+  tourSection,
   activeTenant, 
   sales, 
   onUpdateSales,
@@ -269,6 +271,12 @@ export default function DashboardSalesList({
 
   // Sub tab selection (Sales transaction ledger vs. Customer A/R Debt vs. Seller Shift settlements)
   const [activeSubTab, setActiveSubTab] = useState<'sales' | 'debts' | 'settlement' | 'documents'>('sales');
+  useEffect(() => {
+    switch (tourSection) {
+      case 'sales': case 'debts': case 'settlement': case 'documents': setActiveSubTab(tourSection); break;
+    }
+  }, [tourSection]);
+
 
   const activePlanId = normalizeSubscriptionPlanId(
     subscriptionStatus?.state?.planId
@@ -1824,7 +1832,7 @@ export default function DashboardSalesList({
             {salesSubTabs.map(tab => {
               const active = activeSubTab === tab.id;
               return (
-                <button key={tab.id} type="button" onClick={() => setActiveSubTab(tab.id as any)}
+                <button key={tab.id} type="button" data-orvix-tour-detail={activeSubTab === tab.id ? `sales-list:${tab.id}` : undefined} onClick={() => setActiveSubTab(tab.id as any)}
                   className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold relative"
                   style={{background:active?tab.color:'transparent',color:active?'#ffffff':'#64748b',boxShadow:active?`0 2px 8px ${tab.color}30`:'none'}}>
                   {tab.icon}<span>{tab.label}</span>
@@ -1847,7 +1855,7 @@ export default function DashboardSalesList({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveSubTab(tab.id as any)}
+                data-orvix-tour-detail={activeSubTab === tab.id ? `sales-list:${tab.id}` : undefined} onClick={() => setActiveSubTab(tab.id as any)}
                 className="flex-1 flex flex-col items-center justify-center py-2.5 rounded-xl relative"
                 style={{
                   background: active ? tab.activeBg : 'transparent',
