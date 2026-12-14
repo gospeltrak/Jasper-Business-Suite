@@ -506,12 +506,12 @@ export default function DashboardOverview({
           {[
             { label: 'Total Orders', value: filteredSales.length, sub: `${filteredSales.reduce((sum:number,s:any)=>sum+(s.items?.reduce((a:number,i:any)=>a+(i.qty||0),0)||0),0)} items sold`, color: '#2196F3', up: true },
             { label: `${timeframeLabel} Sales`, value: `${currency} ${Math.round(todayTotalRevenue).toLocaleString()}`, sub: todayTotalRevenue > 0 ? `↑ ${timeframeLabel}` : 'No sales yet', color: '#10B981', up: todayTotalRevenue > 0 },
-            { label: 'Purchases', value: `${currency} ${Math.round(simulatedPurchases).toLocaleString()}`, sub: `${filteredPurchases.length} orders`, color: '#7c3aed', up: false },
-            { label: 'Profit', value: `${currency} ${Math.round(netProfit).toLocaleString()}`, sub: `${avgProfitMargin.toFixed(1)}% margin`, color: netProfit >= 0 ? '#00C853' : '#ef4444', up: netProfit >= 0 },
-            { label: 'Expenses', value: `${currency} ${Math.round(totalExpensesAmt).toLocaleString()}`, sub: 'Total spending', color: '#ef4444', up: false },
-            { label: 'Dues Owed', value: `${currency} ${Math.round(filteredSales.filter((s:any)=>s.paymentStatus==='unpaid'||s.paymentStatus==='partial').reduce((sum:number,s:any)=>sum+(s.dueAmount||s.amountDue||0),0)).toLocaleString()}`, sub: `${filteredSales.filter((s:any)=>s.paymentStatus==='unpaid'||s.paymentStatus==='partial').length} unpaid`, color: '#f59e0b', up: false },
+            { label: 'Purchases', tourPoint: 'overview:purchases', value: `${currency} ${Math.round(simulatedPurchases).toLocaleString()}`, sub: `${filteredPurchases.length} orders`, color: '#7c3aed', up: false },
+            { label: 'Profit', tourPoint: 'overview:profit', value: `${currency} ${Math.round(netProfit).toLocaleString()}`, sub: `${avgProfitMargin.toFixed(1)}% margin`, color: netProfit >= 0 ? '#00C853' : '#ef4444', up: netProfit >= 0 },
+            { label: 'Expenses', tourPoint: 'overview:expenses', value: `${currency} ${Math.round(totalExpensesAmt).toLocaleString()}`, sub: 'Total spending', color: '#ef4444', up: false },
+            { label: 'Dues Owed', tourPoint: 'overview:dues', value: `${currency} ${Math.round(filteredSales.filter((s:any)=>s.paymentStatus==='unpaid'||s.paymentStatus==='partial').reduce((sum:number,s:any)=>sum+(s.dueAmount||s.amountDue||0),0)).toLocaleString()}`, sub: `${filteredSales.filter((s:any)=>s.paymentStatus==='unpaid'||s.paymentStatus==='partial').length} unpaid`, color: '#f59e0b', up: false },
           ].map((card, i) => (
-            <div key={i} data-orvix-tour-point={card.label === 'Expenses' ? 'overview:expenses' : card.label === 'Dues Owed' ? 'overview:dues' : undefined} className="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-100 dark:border-slate-700 shadow-sm">
+            <div key={i} data-orvix-tour-point={card.tourPoint} className="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-100 dark:border-slate-700 shadow-sm">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 leading-none">{card.label}</p>
               <p className="text-[17px] font-black text-slate-900 tracking-tight leading-tight">{card.value}</p>
               <p className="text-[10px] font-semibold mt-1 leading-none" style={{color: card.color}}>{card.sub}</p>
@@ -769,7 +769,7 @@ export default function DashboardOverview({
         </div>
 
         {/* Card 4: Purchases */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200">
+        <div data-orvix-tour-point="overview:purchases" className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200">
           <div className="flex items-center justify-between">
             <div className="w-8 h-8 bg-gradient-to-tr from-teal-500 to-emerald-400 text-white rounded-xl flex items-center justify-center shadow-md shadow-teal-100">
               <Layers className="w-4 h-4 text-white" />
@@ -835,7 +835,7 @@ export default function DashboardOverview({
         </div>
 
         {/* Card 6: Total Profit */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200">
+        <div data-orvix-tour-point="overview:profit" className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200">
           <div className="flex items-center justify-between">
             <div className="w-8 h-8 bg-gradient-to-tr from-emerald-500 to-green-400 text-white rounded-xl flex items-center justify-center shadow-md shadow-emerald-100">
               <TrendingUp className="w-4 h-4 text-white" />
@@ -1069,7 +1069,7 @@ export default function DashboardOverview({
 
         {/* Right Column (Spans 1 grid, i.e., 35% width, displays top selling products donut distribution) */}
         <div id="top-selling-products-donut-chart" className="bg-white dark:bg-slate-800 rounded-[16px] p-6 border border-slate-100 dark:border-slate-700 shadow-sm flex flex-col justify-between">
-          <div className="text-left border-b border-slate-50 pb-4 mb-2">
+          <div data-orvix-tour-point="overview:top-sellers" className="text-left border-b border-slate-50 pb-4 mb-2">
             <h3 className="text-[15px] font-extrabold text-[#1a1a2e] tracking-tight font-sans">Top Selling Products</h3>
             <p className="text-[11px] text-slate-400">Inventory sales distribution</p>
           </div>
@@ -1433,7 +1433,7 @@ export default function DashboardOverview({
 
         {/* Right Column (Spans 1 grid, i.e., 35% representation, Low Stock Alerts) */}
         <div className="bg-white dark:bg-slate-800 rounded-[16px] p-6 border border-slate-100 dark:border-slate-700 shadow-sm flex flex-col justify-between h-full text-left space-y-4">
-          <div className="border-b border-slate-50 pb-4 flex items-center justify-between">
+          <div data-orvix-tour-point="overview:low-stock" className="border-b border-slate-50 pb-4 flex items-center justify-between">
             <div className="text-left font-sans">
               <h3 className="text-[15px] font-extrabold text-[#1a1a2e] tracking-tight font-sans flex items-center space-x-2">
                 <AlertTriangle className="w-4 h-4 text-amber-500 animate-pulse" />

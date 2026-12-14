@@ -6,9 +6,13 @@ const step = (en: Words, sw: Words, section?: string, permission?: string, focus
 export const tourFunctions: Record<string, GuideAction[]> = {
   overview: [
     step(['Today’s totals', 'Check today’s sales, orders, purchases and expenses.'], ['Hesabu za leo', 'Angalia mauzo, oda, manunuzi na matumizi ya leo.'], undefined, undefined, 'totals'),
+    step(['Purchases', 'See the purchase total. If no purchases are recorded, this can show an estimate.'], ['Manunuzi', 'Angalia jumla ya manunuzi. Bila rekodi za manunuzi, unaweza kuona makadirio.'], undefined, undefined, 'purchases'),
+    step(['Profit', 'See what remains after subtracting product costs and business expenses from sales.'], ['Faida', 'Hapa unaona kilichobaki baada ya kutoa gharama za bidhaa na matumizi kwenye mauzo.'], undefined, undefined, 'profit'),
     step(['Business expenses', 'This card shows what the business spent, such as rent or transport.'], ['Matumizi', 'Hapa unaona pesa biashara imetumia, kama kodi ya pango au nauli.'], undefined, undefined, 'expenses'),
     step(['Unpaid customer balances', 'See the amount customers still owe on their sales.'], ['Madeni yanayodaiwa', 'Hapa unaona pesa ambazo wateja bado hawajalipa.'], undefined, undefined, 'dues'),
     step(['Choose a period', 'Tap Today, 1 Week, 1 Month, 3 Months or 1 Year to change the sales and purchases chart.'], ['Chagua muda wa grafu', 'Bonyeza Leo, Wiki 1, Mwezi 1, Miezi 3 au Mwaka 1 kuona mauzo na manunuzi ya muda huo.'], undefined, undefined, 'period'),
+    step(['Top selling products', 'See which products sold the most in the period you chose.'], ['Bidhaa zinazoongoza kwa mauzo', 'Angalia bidhaa zilizouzwa zaidi kwa muda uliochagua.'], undefined, undefined, 'top-sellers'),
+    step(['Low stock alerts', 'See which products are running low and may need to be reordered.'], ['Stock ya tahadhari', 'Angalia bidhaa zinazokaribia kuisha ili ujue zipi za kuagiza tena.'], undefined, undefined, 'low-stock'),
   ],
   pos: [
     step(['Sell products', 'Search by name or scan the barcode. Tap the product to add it to the sales cart.'], ['Kuuza bidhaa', 'Tafuta bidhaa kwa jina au skani barcode. Gusa bidhaa kuiweka kwenye kapu la mauzo.'], undefined, undefined, 'search'),

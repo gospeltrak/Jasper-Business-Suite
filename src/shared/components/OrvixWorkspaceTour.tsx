@@ -22,7 +22,7 @@ const menus = {
   'subscription-modal': ['Subscription', 'Check your current package and available renewal options.', 'Kifurushi', 'Angalia kifurushi chako cha sasa na njia za kukihuisha.'],
 } as const;
 type Menu = keyof typeof menus;
-const core: Menu[] = ['overview', 'pos', 'sales-list', 'products'];
+const core: Menu[] = ['overview', 'sales-list', 'pos', 'products'];
 const additional: Menu[] = ['purchases-list', 'suppliers', 'expenses', 'reports', 'deliveries', 'cash-bank-matrix', 'forecasting', 'staff-members', 'branches', 'settings', 'subscription-modal'];
 const xl = '(min-width: 1280px)';
 
