@@ -168,8 +168,12 @@ test('workspace entry and branch switching stay fast and non-blocking', async ()
   const branchContextSource = await read('src/modules/branches/BranchContext.tsx');
   const dashboardSource = await read('src/components/Dashboard.tsx');
 
-  assert.match(appSource, /duration=\{splashRequest\.mode === 'tenant' \? 2000 : 1200\}/);
-  assert.match(splashSource, /duration = 1200/);
+  const markSource = await read('src/shared/components/OrvixSplashMark.tsx');
+  assert.match(appSource, /duration=\{splashRequest\.mode === 'tenant' \? 490 : undefined\}/);
+  assert.match(appSource, /ready=\{!rendersLanding \|\| landingReady\}/);
+  assert.match(appSource, /const navigateTo = commitNavigation;/);
+  assert.match(splashSource, /if \(!minimumDone \|\| !ready\) return;/);
+  assert.match(markSource, /ORVIX_SPLASH_MS = 740/);
   assert.match(branchContextSource, /branchSnapshotCache/);
   assert.match(branchContextSource, /optimisticSnapshot/);
   assert.match(branchContextSource, /publishBranchContext\(optimisticSnapshot\)/);
