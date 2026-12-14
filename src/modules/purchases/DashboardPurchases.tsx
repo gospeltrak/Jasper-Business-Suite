@@ -469,6 +469,17 @@ function EditPurchaseModal({
   );
 }
 
+type PurchaseCartItem = { product: Product; qty: number; costPrice: number | ''; unitLevelId: string; expiryDate?: string };
+
+const purchaseTourCart: PurchaseCartItem[] = [{
+  product: {
+    id: 'purchase-tour-example', name: 'Bidhaa ya mfano / Example product',
+    sku: 'DEMO', barcode: '', category: '', unit: 'pcs',
+    costPrice: 1000, sellingPrice: 1500, stockQty: 0, shopStockQty: 0, storeStockQty: 0, alertQty: 0,
+  } satisfies Product,
+  qty: 2, costPrice: 1000, unitLevelId: 'base',
+}];
+
 export default function DashboardPurchases({
   tourSection,
   activeTenant,
@@ -484,7 +495,8 @@ export default function DashboardPurchases({
 }: DashboardPurchasesProps) {
   const [activeSubTab, setActiveSubTab] = useState<'history' | 'till'>('history');
   useEffect(() => {
-    if (tourSection === 'history' || tourSection === 'till') setActiveSubTab(tourSection);
+    if (tourSection === 'history') setActiveSubTab('history');
+    if (tourSection === 'till' || tourSection === 'till-demo') setActiveSubTab('till');
   }, [tourSection]);
 
 
@@ -508,7 +520,10 @@ export default function DashboardPurchases({
   const [purchaseDate, setPurchaseDate] = useState<string>(() => formatLocalDate());
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [cart, setCart] = useState<Array<{ product: Product; qty: number; costPrice: number | ''; unitLevelId: string; expiryDate?: string }>>([]);
+  const [purchaseCart, setCart] = useState<PurchaseCartItem[]>([]);
+  // Show a fictional line only in the read-only guide, never in the actual cart.
+  const isTourDemo = tourSection === 'till-demo';
+  const cart = isTourDemo && purchaseCart.length === 0 ? purchaseTourCart : purchaseCart;
   // Drives a brief "added to cart" pop/checkmark on a catalog card's + badge
   // (see handleAddToCart) so clicking a product gives visible confirmation.
   const [justAddedProductId, setJustAddedProductId] = useState<string | null>(null);
@@ -890,7 +905,7 @@ export default function DashboardPurchases({
   };
 
   const handleCommitPurchase = async () => {
-    if (purchaseSaveInFlightRef.current || purchaseSuccess) return;
+    if (isTourDemo || purchaseSaveInFlightRef.current || purchaseSuccess) return;
     purchaseSaveInFlightRef.current = true;
     setIsSavingPurchase(true);
     let completed = false;
@@ -1110,7 +1125,7 @@ export default function DashboardPurchases({
             <span>History</span>
           </button>
           <button
-            data-orvix-tour-detail={activeSubTab === 'till' ? 'purchases-list:till' : undefined} onClick={() => setActiveSubTab('till')}
+            data-orvix-tour-point="purchases-list:add-purchase" data-orvix-tour-detail={activeSubTab === 'till' ? 'purchases-list:till' : undefined} onClick={() => setActiveSubTab('till')}
             className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-[12px] font-bold"
             style={{
               background: activeSubTab === 'till' ? '#059669' : 'transparent',
@@ -1215,7 +1230,7 @@ export default function DashboardPurchases({
                 {purchases.length}
               </span>
             </button>
-            <button data-orvix-tour-detail={activeSubTab === 'till' ? 'purchases-list:till' : undefined} onClick={() => setActiveSubTab('till')}
+            <button data-orvix-tour-point="purchases-list:add-purchase" data-orvix-tour-detail={activeSubTab === 'till' ? 'purchases-list:till' : undefined} onClick={() => setActiveSubTab('till')}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all"
               style={{
                 background: activeSubTab === 'till' ? '#059669' : 'transparent',
@@ -1712,7 +1727,7 @@ export default function DashboardPurchases({
 
         ) : (
           /* ── ADD PURCHASE TAB ─────────────────────────────────────────── */
-          <div className={`gap-6 purchases-tablet-split-grid ${isPurchasesTabletUp ? '' : 'pb-4'}`}>
+          <div inert={isTourDemo || undefined} className={`gap-6 purchases-tablet-split-grid ${isPurchasesTabletUp ? '' : 'pb-4'}`}>
 
             {/* Left panel: Product List — hidden on mobile (use search in cart) */}
             <div
@@ -1730,7 +1745,7 @@ export default function DashboardPurchases({
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input 
                     type="text"
-                    placeholder="Scan barcode, code, or name..."
+                    data-orvix-tour-point="purchases-list:till" placeholder="Scan barcode, code, or name..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full bg-slate-100 border border-slate-200 px-3 py-2.5 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white pl-9 text-slate-800 font-sans"
@@ -1824,7 +1839,7 @@ export default function DashboardPurchases({
                 </div>
                 <input
                   type="date"
-                  value={purchaseDate}
+                  data-orvix-tour-point="purchases-list:date" value={purchaseDate}
                   onChange={(e) => setPurchaseDate(e.target.value)}
                   className="px-2 py-1 bg-white border border-slate-200 rounded-lg outline-none text-xs font-bold font-mono text-slate-800 focus:ring-1 focus:ring-emerald-500 cursor-pointer"
                 />
@@ -1838,7 +1853,7 @@ export default function DashboardPurchases({
                   <div className="space-y-1">
                     <label className="text-[9.5px] font-black text-slate-400 uppercase tracking-widest block font-mono">Vendor / Supplier</label>
                     <select
-                      value={selectedSupplierId}
+                      data-orvix-tour-point="purchases-list:supplier" value={selectedSupplierId}
                       onChange={(e) => setSelectedSupplierId(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 text-xs px-3 py-2.5 rounded-xl text-slate-800 font-bold outline-none cursor-pointer"
                     >
@@ -1850,7 +1865,7 @@ export default function DashboardPurchases({
                     </select>
                   </div>
 
-                  <div id="restock-destination" className="space-y-1">
+                  <div id="restock-destination" data-orvix-tour-point="purchases-list:destination" className="space-y-1">
                     <label className="text-[9.5px] font-black text-slate-400 uppercase tracking-widest block font-mono">Stock Destination</label>
                     <div className="gap-2 purchases-destination-grid">
                       <button
@@ -1925,7 +1940,7 @@ export default function DashboardPurchases({
                   </div>
                 )}
 
-                <h6 className="text-[10.5px] font-black uppercase tracking-wider text-slate-500 font-mono flex items-center justify-between">
+                <h6 data-orvix-tour-point="purchases-list:items" className="text-[10.5px] font-black uppercase tracking-wider text-slate-500 font-mono flex items-center justify-between">
                   <span>Purchased Items ({cart.length})</span>
                   {cart.length > 0 && <span className="text-emerald-600">{currency}{cart.reduce((s,i) => s + (Number(i.costPrice) || 0) * i.qty, 0).toLocaleString()}</span>}
                 </h6>
@@ -2058,7 +2073,7 @@ export default function DashboardPurchases({
 
               {/* Payment section */}
               {cart.length > 0 && (
-                <div data-orvix-tour-point="purchases-list:payment" className="border-t border-slate-200 pt-4 space-y-4 font-sans text-xs">
+                <div className="border-t border-slate-200 pt-4 space-y-4 font-sans text-xs">
                   
                   <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 font-mono text-[11px] text-slate-600">
                     <div className="flex justify-between font-bold text-slate-700">
@@ -2085,7 +2100,7 @@ export default function DashboardPurchases({
 
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <label className="text-[10px] font-black text-slate-505 uppercase tracking-wider block font-mono">Paid From</label>
+                      <label data-orvix-tour-point="purchases-list:payment" className="text-[10px] font-black text-slate-505 uppercase tracking-wider block font-mono">Paid From</label>
                       <button
                         type="button"
                         onClick={() => setFundingRows(current => [...current, createPurchaseFundingRow()])}
@@ -2168,7 +2183,7 @@ export default function DashboardPurchases({
                   <button
                     type="button"
                     disabled={isSavingPurchase || purchaseSuccess || roundedAllocationDifference < 0 || fundingRows.some(row => row.amount > 0 && row.fundingType === 'registered' && !row.accountId)}
-                    onClick={handleCommitPurchase}
+                    data-orvix-tour-point="purchases-list:save" onClick={handleCommitPurchase}
                     className="w-full relative overflow-hidden bg-gradient-to-br from-slate-800 to-slate-950 hover:from-slate-700 hover:to-slate-900 disabled:from-slate-200 disabled:to-slate-100 text-white disabled:text-slate-400 font-black py-4 px-4 rounded-2xl text-xs uppercase tracking-wider cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all shadow-lg active:scale-[0.98]"
                   >
                     {isSavingPurchase ? (
@@ -2192,7 +2207,7 @@ export default function DashboardPurchases({
               <div className="space-y-1 border-t border-slate-200 pt-4">
                 <label className="text-[9.5px] font-black text-slate-400 uppercase tracking-widest block font-mono">Order Delivery State</label>
                 <select
-                  value={deliveryStatus}
+                  data-orvix-tour-point="purchases-list:delivery" value={deliveryStatus}
                   onChange={(e) => setDeliveryStatus(e.target.value as any)}
                   className="w-full bg-slate-50 border border-slate-200 focus:border-emerald-500 text-xs px-3 py-2 rounded-xl text-slate-800 font-bold outline-none cursor-pointer"
                 >

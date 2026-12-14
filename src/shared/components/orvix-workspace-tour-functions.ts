@@ -44,8 +44,15 @@ export const tourFunctions: Record<string, GuideAction[]> = {
   ],
   'purchases-list': [
     step(['Find a purchase', 'Search by supplier, product or reference number.'], ['Tafuta manunuzi', 'Tafuta kwa jina la msambazaji, bidhaa au namba ya kumbukumbu.'], 'history', undefined, 'history'),
-    step(['Record a purchase', 'Open the buying till. Add the supplier, products, quantity and cost.'], ['Weka manunuzi', 'Chagua msambazaji, kisha weka bidhaa, idadi na bei ya kununua.'], 'till', 'purchases.write', 'till'),
-    step(['Record the payment', 'Enter how much you paid and the payment method. Check the total before saving.'], ['Weka malipo ya manunuzi', 'Weka kiasi ulicholipa na njia ya malipo. Kagua jumla kabla ya kuhifadhi.'], 'till', 'purchases.write', 'payment'),
+    step(['Add Purchase', 'Use this tab to record a new purchase.'], ['Ongeza Manunuzi', 'Hapa ndipo unaweka manunuzi mapya.'], 'history', 'purchases.write', 'add-purchase'),
+    step(['Purchase date', 'Choose the date you bought the items.'], ['Tarehe ya manunuzi', 'Chagua tarehe uliyonunua bidhaa.'], 'till', 'purchases.write', 'date'),
+    step(['Vendor / Supplier', 'Choose who sold you the products.'], ['Msambazaji', 'Chagua aliyekuuzia bidhaa.'], 'till', 'purchases.write', 'supplier'),
+    step(['Stock destination', 'Choose Shop or Store, depending on where you want to receive the items.'], ['Bidhaa ziende wapi?', 'Chagua Duka au Stoo, kulingana na mahali bidhaa zinapoenda.'], 'till', 'purchases.write', 'destination'),
+    step(['Find and add a product', 'Search by name or barcode, then choose a product to add it.'], ['Tafuta na ongeza bidhaa', 'Tafuta kwa jina au barcode, kisha chagua bidhaa iingie kwenye orodha.'], 'till', 'purchases.write', 'till'),
+    step(['Purchased items', 'In this example, use + or − for quantity and enter the cost per unit.'], ['Bidhaa zilizonunuliwa', 'Huu ni mfano. Tumia + au − kubadili idadi, kisha weka bei ya kununua kwa kipande au kipimo.'], 'till-demo', 'purchases.write', 'items'),
+    step(['Paid from', 'If you paid, choose the account and enter the amount paid. Any unpaid amount remains due.'], ['Imelipwa kutoka', 'Kama umelipa, chagua akaunti na weka kiasi ulicholipa. Pesa iliyobaki ni deni.'], 'till-demo', 'purchases.write', 'payment'),
+    step(['Order delivery state', 'Select whether the order arrived in full, in part, or not yet.'], ['Hali ya mzigo', 'Chagua kama mzigo umefika wote, umefika sehemu, au bado haujafika.'], 'till-demo', 'purchases.write', 'delivery'),
+    step(['Purchase & Restock', 'Check the total and use this button to save in the actual form. This example does not save.'], ['Hifadhi manunuzi', 'Kagua jumla, kisha tumia kitufe hiki kwenye fomu halisi. Mfano huu hauhifadhi chochote.'], 'till-demo', 'purchases.write', 'save'),
   ],
   suppliers: [
     step(['Suppliers', 'Open a supplier’s record to see their contact details.'], ['Wasambazaji', 'Fungua jina la msambazaji uone mawasiliano yake.'], 'suppliers'),
