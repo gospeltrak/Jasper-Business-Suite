@@ -45,3 +45,9 @@ html[data-orvix-tour-open] .orvix-install-fab { visibility: hidden; }
 }
 .orvix-tour-languages button[aria-pressed="true"] { border-color: #008751; color: #00623b; box-shadow: inset 0 0 0 1px #008751; }
 .orvix-tour-primary:disabled { opacity: .55; cursor: wait; }
+
+.orvix-tour-spot[data-drawing="true"] { border-color: transparent; }
+.orvix-tour-outline { position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); pointer-events: none; }
+.orvix-tour-outline rect { fill: none; stroke: var(--orvix-tour-green); stroke-width: 2; stroke-dasharray: 1; animation: orvix-tour-draw 380ms ease-out both; }
+@keyframes orvix-tour-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .orvix-tour-outline rect { animation: none; } }

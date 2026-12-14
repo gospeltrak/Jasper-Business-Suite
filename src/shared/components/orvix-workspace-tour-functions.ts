@@ -32,6 +32,8 @@ export const tourFunctions: Record<string, GuideAction[]> = {
   products: [
     step(['Product list', 'Search for a product. Open it to see the price and stock.'], ['Orodha ya bidhaa', 'Tafuta bidhaa, kisha ifungue uone bei na idadi iliyopo.'], 'catalog', undefined, 'search'),
     step(['Add a product', 'Tap Add Product. Enter the name, unit, cost, selling price and opening stock.'], ['Ongeza bidhaa', 'Weka jina, kipimo, bei ya kununua, bei ya kuuza na idadi ya kuanzia.'], 'add-product', 'products.write'),
+    step(['Edit a product', 'Open the three-dot menu beside a product, choose Edit Item, then save your changes.'], ['Badili bidhaa', 'Bonyeza nukta tatu pembeni ya bidhaa, chagua kuhariri, kisha hifadhi.'], 'catalog', 'products.edit', 'edit-product'),
+    step(['Remove a product', 'Use the product’s three-dot menu. Check the name before confirming removal.'], ['Futa bidhaa', 'Tumia menyu ya nukta tatu. Hakikisha ni bidhaa sahihi kabla ya kuthibitisha.'], 'catalog', 'products.edit', 'remove-product'),
     step(['Update stock', 'Open the product’s menu to add, adjust or transfer stock.'], ['Badili idadi ya bidhaa', 'Fungua menyu ya bidhaa ili kuongeza, kusahihisha au kuhamisha bidhaa.'], 'catalog', 'products.write', 'adjust'),
     step(['Categories', 'Open a category to see products of the same type.'], ['Makundi', 'Fungua kundi uone bidhaa za aina moja.'], 'category'),
     step(['Brands', 'Open a brand to find its products.'], ['Chapa', 'Chagua chapa uone bidhaa zake.'], 'brand'),
@@ -54,6 +56,8 @@ export const tourFunctions: Record<string, GuideAction[]> = {
   expenses: [
     step(['Check expenses', 'Use the list to find an expense and see its amount and receipt.'], ['Angalia matumizi', 'Fungua matumizi uone kiasi na risiti.'], 'list', undefined, 'table'),
     step(['Add an expense', 'Enter the amount, date and category. Attach a receipt if you have one.'], ['Weka matumizi', 'Weka kiasi, tarehe na kundi. Ongeza risiti kama unayo.'], 'add', 'expenses.write', 'amount'),
+    step(['Edit an expense', 'Use the pencil or three-dot menu beside an expense. Correct the details and save.'], ['Badili matumizi', 'Tumia alama ya penseli au menyu ya nukta tatu. Rekebisha taarifa kisha hifadhi.'], 'list', 'expenses.edit', 'edit-expense'),
+    step(['Delete an expense', 'Use Delete or open the three-dot menu. Check the record before confirming.'], ['Futa matumizi', 'Chagua kufuta, au fungua menyu ya nukta tatu. Hakikisha ni rekodi sahihi kabla ya kuthibitisha.'], 'list', 'expenses.edit', 'delete-expense'),
     step(['Expense categories', 'Use categories like rent and transport to group expenses.'], ['Makundi ya matumizi', 'Panga matumizi kwa aina, kama pango au usafiri.'], 'categories', undefined, 'groups'),
   ],
   reports: [
@@ -108,7 +112,7 @@ export const tourFunctions: Record<string, GuideAction[]> = {
     step(['Take a tour', 'Come back to Settings to start this guide again.'], ['Rudia mwongozo', 'Rudi Mipangilio ili kuanza mwongozo tena.']),
   ],
   'subscription-modal': [
-    step(['Check your plan', 'Open Subscription to see your plan and when it renews.'], ['Angalia kifurushi', 'Fungua Kifurushi uone aina yake na tarehe ya kukihuisha.']),
-    step(['Renew or change plans', 'Choose a plan to see the available renewal and payment options.'], ['Huisha au badili kifurushi', 'Chagua kifurushi uone njia zilizopo za kulipia.']),
+    step(['See available plans', 'Compare the monthly packages before choosing one.'], ['Angalia vifurushi', 'Linganisha vifurushi vya mwezi kabla ya kuchagua.'], 'subscription-plans', undefined, 'plans'),
+    step(['Renew or change plans', 'Choose a package to see the payment options. The guide won’t make a payment.'], ['Huisha au badili kifurushi', 'Chagua kifurushi uone njia za kulipia. Mwongozo huu haufanyi malipo.'], 'subscription-plans', undefined, 'continue'),
   ],
 };

@@ -3983,6 +3983,7 @@ export default function DashboardProducts({
                           </div>
                           <button
                             type="button"
+                            data-orvix-tour-point="products:edit-product products:remove-product"
                             aria-label={`Open actions for ${prod.name}`}
                             onClick={(e) => { e.stopPropagation(); setMobileProductMenu(prod); }}
                             className="w-8 h-8 rounded-xl flex items-center justify-center active:bg-slate-100 dark:active:bg-slate-800"
@@ -4198,7 +4199,8 @@ export default function DashboardProducts({
                             <div className="relative">
                               <button
                                 type="button"
-                                onClick={() => setDesktopMenuId(desktopMenuId === prod.id ? null : prod.id)}
+                                data-orvix-tour-point="products:edit-product products:remove-product"
+                            onClick={() => setDesktopMenuId(desktopMenuId === prod.id ? null : prod.id)}
                                 className="p-1.5 hover:bg-slate-100 text-slate-500 hover:text-slate-700 rounded-lg cursor-pointer transition-colors flex items-center justify-center"
                                 title="Item Options"
                               >

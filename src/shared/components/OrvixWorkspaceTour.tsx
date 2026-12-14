@@ -5,13 +5,13 @@ import './orvix-workspace-tour.css';
 
 const menus = {
   overview: ['Home', 'See a summary of sales, expenses and stock for your business.', 'Mwanzo', 'Angalia muhtasari wa mauzo, matumizi na bidhaa za biashara yako.'],
-  pos: ['Sell', 'Choose products, enter payment and issue a receipt.', 'Uza', 'Chagua bidhaa, rekodi malipo na toa risiti.'],
+  pos: ['Sell', 'Choose products, enter payment and issue a receipt.', 'Uza', 'Hapa ndipo unapofanya mauzo: chagua bidhaa, pokea malipo na toa risiti.'],
   'sales-list': ['Sales', 'Find recorded sales and open their receipts.', 'Mauzo', 'Tafuta mauzo yaliyorekodiwa na ufungue risiti zake.'],
-  products: ['Stock', 'Add products, set prices and check quantities in stock.', 'Bidhaa', 'Sajili bidhaa, weka bei na angalia idadi iliyopo.'],
+  products: ['Stock', 'See, add, edit or remove products.', 'Bidhaa zilizopo', 'Hapa unaona bidhaa zako, unasajili mpya na unaweza kubadili au kufuta zilizopo.'],
   __more__: ['More', 'Open the rest of the menus available to your account.', 'Zaidi', 'Fungua menyu nyingine zinazopatikana kwenye akaunti yako.'],
   'purchases-list': ['Buying', 'Record purchases and receive products into stock.', 'Manunuzi', 'Rekodi manunuzi na ingiza bidhaa mpya kwenye stoo.'],
   suppliers: ['Partners', 'Keep supplier and customer details in one place.', 'Wadau', 'Hifadhi taarifa za wasambazaji na wateja sehemu moja.'],
-  expenses: ['Expenses', 'Record what the business spends, such as rent and transport.', 'Matumizi', 'Rekodi matumizi ya biashara kama kodi ya pango na usafiri.'],
+  expenses: ['Expenses', 'Record, edit or delete business expenses.', 'Matumizi', 'Hapa unaandika, unarekebisha au kufuta matumizi ya biashara.'],
   reports: ['Reports', 'Review your sales, expenses and stock for the dates you choose.', 'Ripoti', 'Chagua tarehe na uangalie mauzo, matumizi na bidhaa.'],
   deliveries: ['Delivery', 'Prepare delivery notes and keep track of deliveries.', 'Usafirishaji', 'Andaa hati za usafirishaji na fuatilia mizigo inayopelekwa.'],
   'cash-bank-matrix': ['Money & Bank', 'Track amounts moving through cash and other payment accounts.', 'Fedha na Benki', 'Fuatilia pesa zinazoingia na kutoka kwenye akaunti za malipo.'],
@@ -33,7 +33,7 @@ type Props = {
   permissions: string[];
   onLanguage: (lang: 'sw' | 'en') => void;
   onMore: (open: boolean) => void;
-  onNavigate: (menu: string, section?: string) => void;
+  onNavigate: (menu?: string, section?: string) => void;
   onFinish: () => void;
 };
 type Spot = { top: number; left: number; width: number; height: number };
@@ -69,24 +69,27 @@ export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions
   ];
   const guide = steps.flatMap(menu => {
     const actions = tourFunctions[menu].filter(action => !action.permission || permissions.includes(action.permission));
-    return actions.length
-      ? actions.map(action => ({ menu, action }))
-      : [{ menu, action: { en: [menus[menu][0], menus[menu][1]] as const, sw: [menus[menu][2], menus[menu][3]] as const, section: undefined, focus: undefined } }];
+    const [enTitle, enBody, swTitle, swBody] = menus[menu];
+    const preview = { menu, preview: true, action: { en: [enTitle, enBody] as const, sw: [swTitle, swBody] as const, section: undefined, focus: undefined } };
+    const inside = actions.map(action => ({ menu, action, preview: false }));
+    if (menu === '__more__') return [preview];
+    return menu === 'overview' ? inside : [preview, ...inside];
   });
   const active = clamp(index, 0, guide.length - 1);
   const menu = guide[active]?.menu;
   const action = guide[active]?.action;
+  const previewMenu = guide[active]?.preview === true;
   const section = action?.section;
-  const inMore = !intro && !desktop && menu === '__more__';
-  const navSurface = desktop ? 'desktop' : menu === 'subscription-modal' ? 'more' : 'mobile';
+  const inMore = !intro && !desktop && previewMenu && !!menu && additional.includes(menu);
+  const navSurface = desktop ? 'desktop' : inMore ? 'more' : 'mobile';
   const navSelector = !intro && menu ? `[data-orvix-tour-anchor="${navSurface}:${menu}"]` : null;
   const detailSelector = !intro && section ? `[data-orvix-tour-detail="${menu}:${section}"]` : null;
-  const pointSelector = !intro && action?.focus ? `[data-orvix-tour-point="${menu}:${action.focus}"]` : null;
+  const pointSelector = !intro && action?.focus ? `[data-orvix-tour-point~="${menu}:${action.focus}"]` : null;
   const selector = pointSelector || detailSelector || navSelector;
   const stepId = menu ? `${menu}:${active}` : '';
   const awaiting = !intro && seenStep !== stepId;
   const canMove = !awaiting || lateStep === stepId;
-  const watchWorkspace = menu !== '__more__' && menu !== 'subscription-modal';
+  const watchWorkspace = !previewMenu && menu !== 'subscription-modal';
 
   useEffect(() => {
     const mq = matchMedia(xl);
@@ -106,10 +109,10 @@ export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions
     };
   }, []);
 
-  useLayoutEffect(() => onMore(inMore || (!intro && !desktop && menu === 'subscription-modal')), [inMore, intro, desktop, menu, onMore]);
+  useLayoutEffect(() => onMore(inMore), [inMore, onMore]);
   useEffect(() => {
-    if (!intro && menu) navigate.current(menu, section);
-  }, [intro, menu, section]);
+    if (!intro && menu) navigate.current(previewMenu ? undefined : menu, section);
+  }, [intro, menu, section, previewMenu]);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [active, phase, awaiting]);
@@ -139,10 +142,10 @@ export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions
       // Some controls only exist with real data or permissions. Point to the
       // containing section if that control isn't available, never fake a record.
       if (!primaryTarget && elapsed < 650) return;
-      const fallback = visible(detailSelector) || visible(navSelector);
+      const fallback = visible(detailSelector) || visible(navSelector) || (watchWorkspace ? workspace?.querySelector<HTMLElement>('h1, h2, h3') : null);
       const el = primaryTarget || fallback;
       setSeenStep(stepId);
-      const chosen = el?.dataset.orvixTourPoint || el?.dataset.orvixTourDetail || el?.dataset.orvixTourAnchor;
+      const chosen = primaryTarget && action?.focus ? `${menu}:${action.focus}` : el?.dataset.orvixTourPoint || el?.dataset.orvixTourDetail || el?.dataset.orvixTourAnchor;
       setFocusedPoint(chosen);
       if (el && el !== anchor) {
         anchor = el;
@@ -194,7 +197,7 @@ export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions
       window.removeEventListener('resize', redraw);
       window.removeEventListener('scroll', redraw, true);
     };
-  }, [selector, desktop, lang, stepId, menu, watchWorkspace, detailSelector, navSelector]);
+  }, [selector, desktop, lang, stepId, menu, watchWorkspace, detailSelector, navSelector, action?.focus]);
 
   const last = active + 1 >= guide.length;
   const words = action?.[lang];
@@ -207,9 +210,15 @@ export default function OrvixWorkspaceTour({ lang, welcome, allowed, permissions
     setIndex(active + 1);
   };
   return (
-    <dialog ref={dialog} className="orvix-tour" data-orvix-guide-focus={!awaiting ? focusedPoint : undefined} lang={lang} translate="no" aria-labelledby={title} aria-describedby={description}
+    <dialog ref={dialog} className="orvix-tour" data-orvix-guide-focus={!awaiting ? focusedPoint : undefined} data-orvix-guide-stage={!intro ? (previewMenu ? "menu" : "inside") : undefined} lang={lang} translate="no" aria-labelledby={title} aria-describedby={description}
       onCancel={event => { event.preventDefault(); onFinish(); }}>
-      <div className={spot && !intro && !awaiting ? 'orvix-tour-spot' : 'orvix-tour-dim'} style={spot && !intro && !awaiting ? spot : undefined} aria-hidden="true" />
+      <div className={spot && !intro && !awaiting ? 'orvix-tour-spot' : 'orvix-tour-dim'} style={spot && !intro && !awaiting ? spot : undefined} data-drawing={previewMenu && spot && !awaiting ? 'true' : undefined} aria-hidden="true">
+        {previewMenu && spot && !awaiting && (
+          <svg key={stepId} className="orvix-tour-outline" viewBox={`0 0 ${spot.width} ${spot.height}`} aria-hidden="true">
+            <rect x="1" y="1" rx="9" width={Math.max(0, spot.width - 2)} height={Math.max(0, spot.height - 2)} pathLength="1" />
+          </svg>
+        )}
+      </div>
       <section ref={card} className="orvix-tour-card" data-center={!position || intro || awaiting ? 'true' : undefined}
         style={!intro && !awaiting && position ? { left: position.x, top: position.y } : undefined}>
         {!intro && !awaiting && position && <span className="orvix-tour-tip" data-side={position.arrow} aria-hidden="true"

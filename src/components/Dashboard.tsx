@@ -3483,9 +3483,13 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
     setWorkspaceTour(null);
   };
 
-  const navigateTour = (menu: string, section?: string) => {
+  const navigateTour = (menu?: string, section?: string) => {
     setTourSection(undefined);
-    if (menu === '__more__' || menu === 'subscription-modal' || !isTabAllowed(menu)) return;
+    if (!menu || !isTabAllowed(menu)) return;
+    if (menu === 'subscription-modal') {
+      setTourSection(section);
+      return;
+    }
     if (menu !== activeTab) document.getElementById('workspace-content')?.scrollTo({ top: 0 });
     setActiveTab(menu);
     setTourSection(section);
@@ -4962,10 +4966,10 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
       )}
 
       {/* Live Premium Subscription upgrade popups */}
-      {subModal && subModal.show && (
+      {(subModal?.show || (workspaceTour && tourSection === 'subscription-plans')) && (
         <SubscriptionCheckoutStateBridge initialPlan={manualActivationPackage}>
           {({ checkoutStep, setCheckoutStep, selectedPlanId, setSelectedPlanId, paymentMode, setPaymentMode }) => (
-        <div className="fixed inset-0 z-[170] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-[3px] md:items-center md:p-5 animate-in fade-in">
+        <div inert={Boolean(workspaceTour && tourSection === 'subscription-plans') || undefined} className="fixed inset-0 z-[170] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-[3px] md:items-center md:p-5 animate-in fade-in">
           <div role="dialog" aria-modal="true" aria-labelledby="subscription-title" className={`relative mt-auto flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-[24px] border border-slate-200 bg-white shadow-[0_24px_64px_rgba(15,23,42,0.18)] md:mt-0 md:h-auto md:max-h-[calc(100dvh-40px)] md:rounded-[20px] animate-in slide-in-from-bottom-10 md:slide-in-from-bottom-0 ${checkoutStep === 'plan' ? 'h-auto' : 'h-[92dvh]'}`}>
             <div className="flex justify-center pb-0.5 pt-3 md:hidden">
               <div className="h-1 w-10 rounded-full bg-slate-200" />
@@ -4973,7 +4977,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
 
             <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 bg-white px-5 pb-4 pt-4 sm:px-6 md:px-8 md:py-6">
               <div className="min-w-0">
-                <h3 id="subscription-title" className="text-[23px] font-semibold leading-tight tracking-[-0.035em] text-slate-950 sm:text-[26px] md:text-[28px]">
+                <h3 id="subscription-title" data-orvix-tour-point="subscription-modal:plans" className="text-[23px] font-semibold leading-tight tracking-[-0.035em] text-slate-950 sm:text-[26px] md:text-[28px]">
                   {checkoutStep === 'plan' ? 'Choose your plan' : 'Complete your subscription'}
                 </h3>
                 <p className="mt-1.5 max-w-sm text-[12px] leading-5 text-slate-500 md:text-sm">{checkoutStep === 'plan' ? 'Monthly plans for your business.' : 'Choose a payment method to continue.'}</p>
@@ -5215,6 +5219,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
               {checkoutStep === 'plan' ? (
                 <button
                   type="button"
+                  data-orvix-tour-point="subscription-modal:continue"
                   onClick={() => setCheckoutStep('payment')}
                   className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white shadow-[0_3px_8px_rgba(6,95,70,0.12)] transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-emerald-500 md:hidden"
                 >
@@ -5227,6 +5232,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
               <button
                 type="button"
                 data-testid="subscription-final-payment"
+                data-orvix-tour-point="subscription-modal:continue"
                 data-payment-mode={paymentMode}
                 onClick={() => {
                   if (paymentMode === 'offline') {

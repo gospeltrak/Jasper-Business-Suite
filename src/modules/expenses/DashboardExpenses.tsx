@@ -737,7 +737,7 @@ export default function DashboardExpenses({
                 {/* Amount + menu */}
                 <div className="flex items-center gap-2 shrink-0">
                   <p className="text-sm font-black text-rose-600">{currency} {Math.round(e.amount).toLocaleString()}</p>
-                  <button type="button"
+                  <button type="button" data-orvix-tour-point="expenses:edit-expense expenses:delete-expense"
                     onClick={() => setExpenseActionItem(e)}
                     className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 active:scale-90 transition-all cursor-pointer border-none"
                   >
@@ -790,13 +790,13 @@ export default function DashboardExpenses({
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
-                        <button type="button" title="Edit"
+                        <button type="button" title="Edit" data-orvix-tour-point="expenses:edit-expense"
                           disabled={!canEdit} onClick={() => { setEditExpenseError(''); setEditingExpense(e); setEditForm({description: e.description, amount: String(e.amount), category: e.category, note: e.note || '', paidFromAccountId: e.paidFromAccountId || '', date: timestampToLocalDate(e.timestamp)}); }}
                           className="p-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-500/10 text-slate-400 hover:text-amber-600 transition-colors cursor-pointer bg-transparent border-none"
                         >
                           <Edit className="w-3.5 h-3.5" />
                         </button>
-                        <button type="button" title="Delete"
+                        <button type="button" title="Delete" data-orvix-tour-point="expenses:delete-expense"
                           onClick={() => setExpenseToDelete(e)}
                           className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 text-slate-400 hover:text-red-600 transition-colors cursor-pointer bg-transparent border-none"
                         >
