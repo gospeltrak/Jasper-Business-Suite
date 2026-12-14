@@ -6,6 +6,7 @@ interface JasperSplashScreenProps {
   duration?: number;
   onFinish?: () => void;
   showTagline?: boolean;
+  ready?: boolean;
 }
 
 export default function JasperSplashScreen({
@@ -13,9 +14,11 @@ export default function JasperSplashScreen({
   duration = 1200,
   onFinish,
   showTagline = false,
+  ready = true,
 }: JasperSplashScreenProps) {
   const [visible, setVisible] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [minimumDone, setMinimumDone] = useState(false);
   const finishRef = useRef(onFinish);
   const isBrand = !logoSrc;
 
@@ -28,22 +31,23 @@ export default function JasperSplashScreen({
     document.body.style.overflow = 'hidden';
 
     const reduced = isBrand && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const screenDuration = isBrand ? (reduced ? 220 : ORVIX_SPLASH_MS) : duration;
-    const enterTimer = window.setTimeout(() => setVisible(true), 40);
-    const exitTimer = window.setTimeout(() => setLeaving(true),
-      isBrand ? screenDuration - (reduced ? 0 : 130) : Math.max(500, duration - 420));
-    const finishTimer = window.setTimeout(() => {
-      document.body.style.overflow = previousOverflow;
-      finishRef.current?.();
-    }, screenDuration);
-
+    const screenDuration = isBrand ? (reduced ? 0 : ORVIX_SPLASH_MS) : duration;
+    const enterTimer = window.setTimeout(() => setVisible(true), 24);
+    const minimumTimer = window.setTimeout(() => setMinimumDone(true), screenDuration);
     return () => {
       window.clearTimeout(enterTimer);
-      window.clearTimeout(exitTimer);
-      window.clearTimeout(finishTimer);
+      window.clearTimeout(minimumTimer);
       document.body.style.overflow = previousOverflow;
     };
   }, [duration, isBrand]);
+
+  useEffect(() => {
+    if (!minimumDone || !ready) return;
+    setLeaving(true);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const finishTimer = window.setTimeout(() => finishRef.current?.(), reduced ? 0 : 130);
+    return () => window.clearTimeout(finishTimer);
+  }, [minimumDone, ready]);
 
   if (isBrand) {
     return (
@@ -59,7 +63,7 @@ export default function JasperSplashScreen({
       role="status"
       aria-live="polite"
       aria-label={logoSrc ? 'Loading your business workspace' : 'Loading Orvix'}
-      className={`fixed inset-0 z-[9999] flex min-h-[100dvh] items-center justify-center overflow-hidden bg-white px-6 transition-all duration-500 ${
+      className={`fixed inset-0 z-[9999] flex min-h-[100dvh] items-center justify-center overflow-hidden bg-white px-6 transition-all duration-[130ms] motion-reduce:transition-none ${
         leaving ? 'pointer-events-none scale-[1.015] opacity-0' : 'opacity-100'
       }`}
     >

@@ -511,7 +511,7 @@ export default function DashboardOverview({
             { label: 'Expenses', value: `${currency} ${Math.round(totalExpensesAmt).toLocaleString()}`, sub: 'Total spending', color: '#ef4444', up: false },
             { label: 'Dues Owed', value: `${currency} ${Math.round(filteredSales.filter((s:any)=>s.paymentStatus==='unpaid'||s.paymentStatus==='partial').reduce((sum:number,s:any)=>sum+(s.dueAmount||s.amountDue||0),0)).toLocaleString()}`, sub: `${filteredSales.filter((s:any)=>s.paymentStatus==='unpaid'||s.paymentStatus==='partial').length} unpaid`, color: '#f59e0b', up: false },
           ].map((card, i) => (
-            <div key={i} className="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-100 dark:border-slate-700 shadow-sm">
+            <div key={i} data-orvix-tour-point={card.label === 'Expenses' ? 'overview:expenses' : card.label === 'Dues Owed' ? 'overview:dues' : undefined} className="bg-white dark:bg-slate-800 rounded-2xl p-4 border border-slate-100 dark:border-slate-700 shadow-sm">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 leading-none">{card.label}</p>
               <p className="text-[17px] font-black text-slate-900 tracking-tight leading-tight">{card.value}</p>
               <p className="text-[10px] font-semibold mt-1 leading-none" style={{color: card.color}}>{card.sub}</p>
@@ -543,7 +543,7 @@ export default function DashboardOverview({
             >
               <div>
                 <p className="text-[10px] font-bold text-white/70 uppercase tracking-widest mb-1">Quick action</p>
-                <p data-orvix-tour-point="overview:sell" className="text-[17px] font-black text-white leading-tight">Open Sell Screen</p>
+                <p className="text-[17px] font-black text-white leading-tight">Open Sell Screen</p>
                 <p className="text-[11px] text-white/75 font-medium mt-0.5">Tap to start selling now</p>
               </div>
               <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center shrink-0">
@@ -791,7 +791,7 @@ export default function DashboardOverview({
         </div>
 
         {/* Card 5: Expenses */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200">
+        <div data-orvix-tour-point="overview:expenses" className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200">
           <div className="flex items-center justify-between">
             <div className="w-8 h-8 bg-gradient-to-tr from-blue-500 to-cyan-500 text-white rounded-xl flex items-center justify-center shadow-md shadow-blue-100">
               <TrendingDown className="w-4 h-4 text-white" />
@@ -813,7 +813,7 @@ export default function DashboardOverview({
         </div>
 
         {/* Card 2: Cost of Goods */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200">
+        <div data-orvix-tour-point="overview:dues" className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all duration-200">
           <div className="flex items-center justify-between">
             <div className="w-8 h-8 bg-gradient-to-tr from-amber-500 to-orange-500 text-white rounded-xl flex items-center justify-center shadow-md shadow-amber-100">
               <Receipt className="w-4 h-4 text-white" />
@@ -888,7 +888,7 @@ export default function DashboardOverview({
               </div>
               <div>
                 <p className="text-[10px] font-semibold text-white/60 uppercase tracking-widest mb-0.5">Quick Action</p>
-                <p data-orvix-tour-point="overview:sell" className="text-base font-black text-white leading-tight">Open Sell Screen</p>
+                <p className="text-base font-black text-white leading-tight">Open Sell Screen</p>
               </div>
             </div>
             <div className="flex items-center gap-2 bg-white/15 hover:bg-white/25 px-5 py-2 rounded-xl transition-colors">
@@ -915,7 +915,7 @@ export default function DashboardOverview({
               </p>
             </div>
             {/* DESKTOP TIMEFRAME SELECTOR */}
-            <div className="hidden xl:flex items-center space-x-1 bg-slate-100 p-1 rounded-xl self-start md:self-auto flex-nowrap border border-slate-200">
+            <div data-orvix-tour-point="overview:period" className="hidden xl:flex items-center space-x-1 bg-slate-100 p-1 rounded-xl self-start md:self-auto flex-nowrap border border-slate-200">
               <button
                 id="btn-timeframe-today"
                 onClick={() => applyStatusTimeframe('today')}
@@ -979,7 +979,7 @@ export default function DashboardOverview({
             </div>
 
             {/* MOBILE TIMEFRAME SELECTOR */}
-            <div className="flex xl:hidden flex-row gap-1 w-full bg-slate-100 p-1 rounded-xl border border-slate-200 shadow-inner select-none">
+            <div data-orvix-tour-point="overview:period" className="flex xl:hidden flex-row gap-1 w-full bg-slate-100 p-1 rounded-xl border border-slate-200 shadow-inner select-none">
               {[
                 { id: 'today', label: t('Today') },
                 { id: 'week', label: t('1 Week') },

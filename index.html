@@ -166,6 +166,8 @@
         background: #f5f6fa;
       }
 
+      #orvix-first-paint { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; background: #fff; }
+      #orvix-first-paint svg { width: 96px; height: 96px; }
       /* ── iOS INPUT WHITE SCREEN FIX ── */
       /* iOS renders native chrome (default white fill + system focus ring) over
          inputs unless native appearance is disabled. Disabling appearance is
@@ -302,7 +304,7 @@
     </style>
   </head>
   <body>
-    <div id="root"><noscript><p>ORVIX is a POS and business management system for shops in Tanzania.</p><a href="/blog">Read the ORVIX business guides</a></noscript></div>
+    <div id="root"><div id="orvix-first-paint" aria-hidden="true"><svg viewBox="0 0 1240 1240" width="96" height="96"><path fill="#171717" d="M755 274 Q760 279 755 287 L661 419 Q656 427 646 423 A194 194 0 1 0 765 568 Q762 557 776 557 H865 Q899 557 933 501 Q945 485 950 505 A383 383 0 1 1 755 274 Z"/><path fill="#00CC39" d="M840 245 H1048 Q1065 245 1055 260 L880 505 Q872 518 856 518 H645 Q630 518 640 503 L822 257 Q830 245 840 245Z"/></svg></div><noscript><style>#orvix-first-paint{display:none}</style><p>ORVIX is a POS and business management system for shops in Tanzania.</p><a href="/blog">Read the ORVIX business guides</a></noscript></div>
     <script type="module" src="/src/main.tsx"></script>
     
     <!-- PWA Service Worker Registration -->

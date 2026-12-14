@@ -102,3 +102,10 @@ lucyLauncher.addEventListener('click',()=>toggleLucy(lucyPanel.hidden));document
 const lucyReply=(question)=>{const q=question.toLowerCase();if(q.includes('package')||q.includes('price')||q.includes('bei'))return 'Ruby is TZS 15,000, Diamond is TZS 30,000, and Tanzanite is TZS 50,000 per month. Tell me your number of users, products and branches and I’ll help you choose.';if(q.includes('trial')||q.includes('free'))return 'Every package includes a 10-day free trial with no credit card required. A valid promo code can extend it to 20 days.';if(q.includes('deliver'))return 'Yes. Orvix can manage the process from sale and invoice through delivery notes and payment tracking.';if(q.includes('report')||q.includes('invoice'))return 'Orvix provides sales, stock, expense, Profit & Loss and activity reports, plus unlimited invoices. Higher packages include more advanced reporting.';if(q.includes('contact')||q.includes('deploy')||q.includes('whatsapp'))return 'For deployment, chat with Orvix Solutions on WhatsApp: +255 655 746 552.';return 'Orvix helps you manage sales, stock, expenses, invoices, reports and deliveries across one or multiple branches. Ask me about packages, trial or deployment.'};
 const askLucy=(question)=>{if(!question.trim())return;lucyMessages.insertAdjacentHTML('beforeend',`<p class="lucy-bubble user">${question.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]))}</p><p class="lucy-bubble">${lucyReply(question)}</p>`);applyLandingLanguage(document.documentElement.lang);lucyMessages.scrollTop=lucyMessages.scrollHeight;lucyInput.value=''};
 document.querySelector('.lucy-form').addEventListener('submit',e=>{e.preventDefault();askLucy(lucyInput.value)});document.querySelectorAll('.lucy-quick button').forEach(button=>button.addEventListener('click',()=>askLucy(button.dataset.question)));
+
+// Reveal after the hero renders, without waiting for below-the-fold images or web fonts.
+requestAnimationFrame(() => {
+  window.parent.postMessage({type:"orvix-landing-rendered"}, window.location.origin);
+  const typeface = document.querySelector("#landing-typeface");
+  if (typeface) typeface.rel = "stylesheet";
+});

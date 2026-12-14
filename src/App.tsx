@@ -1,5 +1,7 @@
-import { Suspense, useState, useEffect, useRef, useSyncExternalStore } from 'react';
+import { Suspense, useState, useEffect, useRef, useSyncExternalStore, useCallback } from 'react';
 import JasperSplashScreen from './shared/components/JasperSplashScreen';
+import { OrvixRouteLoading } from './shared/components/OrvixSplashMark';
+import LandingPage from './modules/landing/LandingPage';
 import { User, Tenant } from './types';
 import { useTheme } from './shared/contexts/ThemeContext';
 import { useTenantLogo } from './shared/contexts/TenantLogoContext';
@@ -15,7 +17,6 @@ import { preloadBranchWorkspace } from './modules/branches/BranchContext';
 
 // Route-level code splitting keeps the large business workspaces out of the
 // login bundle. No feature is removed; it is downloaded only when opened.
-const LandingPage = lazyWithReload('LandingPage', () => import('./modules/landing/LandingPage'));
 const LoginPage = lazyWithReload('LoginPage', () => import('./modules/auth/LoginPage'));
 const Dashboard = lazyWithReload('Dashboard', () => import('./components/Dashboard'));
 const AffiliatePortal = lazyWithReload('AffiliatePortal', () => import('./modules/affiliate/components/AffiliatePortal'));
@@ -36,7 +37,6 @@ type SplashRequest = {
   mode: 'generic' | 'tenant';
   logoSrc?: string;
   showTagline: boolean;
-  pendingPath?: string;
 };
 
 export default function App() {
@@ -112,12 +112,13 @@ export default function App() {
   const { isDark, toggleTheme } = useTheme();
   const { fetchLogoUrl, getLogoUrl } = useTenantLogo();
 
-  // The new Orvix reveal is the only loader shown across public entry,
-  // public auth navigation, and the first authenticated workspace entry.
+  // Paint the first page underneath the short logo reveal.
   const [splashRequest, setSplashRequest] = useState<SplashRequest | null>({
     mode: 'generic',
     showTagline: true,
   });
+  const [landingReady, setLandingReady] = useState(false);
+  const onLandingReady = useCallback((ready: boolean) => setLandingReady(ready), []);
   const splashShownRef = useRef(false);
   const logoutInProgressRef = useRef(false);
   const staffSessionIdRef = useRef<string | null>(null);
@@ -275,21 +276,9 @@ export default function App() {
     setCurrentPath(normalizePath(path));
   };
 
-  // Public landing → login/signup always gets the complete Orvix reveal.
-  const navigateTo = (path: string) => {
-    const nextPath = normalizePath(path);
-    const isPublicLanding = currentPath === '/' || currentPath === '/home';
-    const isAuthDestination = nextPath === '/login' || nextPath === '/signup';
-    if (!user && isPublicLanding && isAuthDestination) {
-      setSplashRequest({
-        mode: 'generic',
-        showTagline: true,
-        pendingPath: path,
-      });
-      return;
-    }
-    commitNavigation(path);
-  };
+  // Start loading login as soon as the visitor taps. Don't replay the splash
+  // or postpone the route while the Login chunk could be downloading.
+  const navigateTo = commitNavigation;
 
   const getSessionUserKey = (sessionUser: User) => sessionUser.id || sessionUser.phone || sessionUser.email || sessionUser.name;
 
@@ -615,7 +604,7 @@ export default function App() {
       logoSrc: getLogoUrl(isDark) || '/jb-logo.png',
       showTagline: false,
     });
-    // Route immediately underneath the two-second tenant-branded reveal.
+    // Route while the short tenant-branded reveal is still visible.
     commitNavigation(getAuthenticatedRoute(authenticatedUser));
   };
 
@@ -703,9 +692,22 @@ export default function App() {
   };
 
   // Dynamic Component switcher based on pathname
+  let rendersLanding = false;
+  const landingView = () => {
+    rendersLanding = true;
+    return <LandingPage isDark={isDark} onToggleTheme={toggleTheme} onNavigate={navigateTo} onReady={onLandingReady} />;
+  };
   const renderRoute = () => {
+    // Both fixed public home hosts are known before the resolver responds.
+    // Never fast-path a tenant host, a portal override, or an auth callback.
+    const publicHost = window.location.hostname === 'orvix.africa' ||
+      window.location.hostname === JASPER_PUBLIC_LANDING_HOST;
+    if (currentPath === '/' && publicHost && !isRecoveringPassword &&
+        !hasPendingSupabaseAuthCallback() && !new URLSearchParams(window.location.search).has('portal')) {
+      return landingView();
+    }
     if (tenantDomainContext.kind === 'loading') {
-      return <div className="min-h-[100dvh] bg-white" aria-hidden="true" />;
+      return <OrvixRouteLoading />;
     }
 
     if (isRecoveringPassword) {
@@ -730,7 +732,7 @@ export default function App() {
     );
 
     if (rendersAuthenticatedWorkspace && (!authenticatedSessionReady || !workspaceStorageReady)) {
-      return <div className="min-h-[100dvh] bg-white dark:bg-slate-950" aria-hidden="true" />;
+      return <OrvixRouteLoading />;
     }
 
     if (tenantDomainContext.kind === 'tenant-not-found' || tenantDomainContext.kind === 'tenant-inactive' || tenantDomainContext.kind === 'error') {
@@ -843,7 +845,7 @@ export default function App() {
     switch (currentPath) {
       case '/':
         if (window.location.hostname === JASPER_PUBLIC_LANDING_HOST) {
-          return <LandingPage isDark={isDark} onToggleTheme={toggleTheme} onNavigate={navigateTo} />;
+          return landingView();
         }
         if (tenantDomainContext.kind === 'tenant') {
           if (user) {
@@ -892,7 +894,7 @@ export default function App() {
           return <AffiliatePortal onNavigate={navigateTo} forcedRole="partner" />;
         }
         if (tenantDomainContext.kind === 'app') {
-          return <LandingPage isDark={isDark} onToggleTheme={toggleTheme} onNavigate={navigateTo} />;
+          return landingView();
         }
         if (tenantDomainContext.kind === 'auth') {
           return (
@@ -907,7 +909,7 @@ export default function App() {
             />
           );
         }
-        return <LandingPage isDark={isDark} onToggleTheme={toggleTheme} onNavigate={navigateTo} />;
+        return landingView();
       case '/tools':
         return <ToolsHub isDark={isDark} onToggleTheme={toggleTheme} onNavigate={navigateTo} />;
       case '/admin':
@@ -994,24 +996,24 @@ export default function App() {
     };
   }, [currentPath]);
 
+  const routeView = renderRoute();
+
   return (
     <div id="jasper-app-root" className="app-shell min-h-[100dvh] bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased selection:bg-emerald-100 selection:text-emerald-900 transition-colors duration-300">
       {splashRequest && (
         <JasperSplashScreen
+          key={splashRequest.mode}
           logoSrc={splashRequest.mode === 'tenant' ? splashRequest.logoSrc : undefined}
-          duration={splashRequest.mode === 'tenant' ? 2000 : 1200}
+          duration={splashRequest.mode === 'tenant' ? 490 : undefined}
+          ready={!rendersLanding || landingReady}
           showTagline={splashRequest.showTagline}
-          onFinish={() => {
-            const pendingPath = splashRequest.pendingPath;
-            setSplashRequest(null);
-            if (pendingPath) commitNavigation(pendingPath);
-          }}
+          onFinish={() => setSplashRequest(null)}
         />
       )}
       <Suspense fallback={(
-        <div className="min-h-[100dvh] bg-white" aria-hidden="true" />
+        <OrvixRouteLoading />
       )}>
-        {renderRoute()}
+        {routeView}
       </Suspense>
     </div>
   );

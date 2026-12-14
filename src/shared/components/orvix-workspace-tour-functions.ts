@@ -6,8 +6,9 @@ const step = (en: Words, sw: Words, section?: string, permission?: string, focus
 export const tourFunctions: Record<string, GuideAction[]> = {
   overview: [
     step(['Today’s totals', 'Check today’s sales, orders, purchases and expenses.'], ['Hesabu za leo', 'Angalia mauzo, oda, manunuzi na matumizi ya leo.'], undefined, undefined, 'totals'),
-    step(['Compare sales and purchases', 'Pick a period on the chart to compare sales and purchases.'], ['Linganisha mauzo na manunuzi', 'Chagua siku, wiki au mwezi kwenye grafu.'], undefined, undefined, 'chart'),
-    step(['Open the till', 'Use Open Sell Screen when you’re ready to sell.'], ['Fungua sehemu ya kuuza', 'Bonyeza Fungua sehemu ya kuuza ili kuanza mauzo.'], undefined, 'pos.write', 'sell'),
+    step(['Business expenses', 'This card shows what the business spent, such as rent or transport.'], ['Matumizi', 'Hapa unaona pesa biashara imetumia, kama kodi ya pango au nauli.'], undefined, undefined, 'expenses'),
+    step(['Unpaid customer balances', 'See the amount customers still owe on their sales.'], ['Madeni yanayodaiwa', 'Hapa unaona pesa ambazo wateja bado hawajalipa.'], undefined, undefined, 'dues'),
+    step(['Choose a period', 'Tap Today, 1 Week, 1 Month, 3 Months or 1 Year to change the sales and purchases chart.'], ['Chagua muda wa grafu', 'Bonyeza Leo, Wiki 1, Mwezi 1, Miezi 3 au Mwaka 1 kuona mauzo na manunuzi ya muda huo.'], undefined, undefined, 'period'),
   ],
   pos: [
     step(['Sell products', 'Search by name or scan the barcode. Tap the product to add it to the sales cart.'], ['Kuuza bidhaa', 'Tafuta bidhaa kwa jina au skani barcode. Gusa bidhaa kuiweka kwenye kapu la mauzo.'], undefined, undefined, 'search'),

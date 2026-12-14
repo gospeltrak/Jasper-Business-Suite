@@ -139,3 +139,6 @@ h1{font-weight:600}
 .hero-copy h1 em,.hero-message h1 em{color:var(--green)}
 
 .orvix-official-logo img{display:block;width:108px;height:auto;flex:none}
+.header .orvix-official-logo img{width:90px}
+/* Above-the-fold content is ready as soon as the startup mark clears. */
+.release,.hero-message h1,.hero-message>p,.hero-buttons,.wide-dashboard,.finance-kpis article,.taskharbor-hero:before{animation:none}

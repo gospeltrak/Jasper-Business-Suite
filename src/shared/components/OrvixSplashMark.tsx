@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
-export const ORVIX_SPLASH_MS = 1950;
+export const ORVIX_SPLASH_MS = 740;
 
 // The original final silhouette. Both sampled edges trace this same path
 // in opposite directions, so settling onto the Bézier outline does not jump.
@@ -9,7 +9,7 @@ const OUTER = 'M755 274 A383 383 0 1 0 950 505 Q945 485 933 501';
 const INNER = 'M755 274 Q760 279 755 287 L661 419 Q656 427 646 423 A194 194 0 1 0 765 568 Q762 557 776 557 H865 Q899 557 933 501';
 const ACCENT = 'M840 245 H1048 Q1065 245 1055 260 L880 505 Q872 518 856 518 H645 Q630 518 640 503 L822 257 Q830 245 840 245Z';
 const BAR = 'M220 525 H1020 V715 H220 Z';
-const STEPS = 180;
+const STEPS = 96;
 const easeInOutCubic = (raw: number) => {
   const t = Math.max(0, Math.min(1, raw));
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -36,7 +36,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 function createBend(outer: DOMPoint[], inner: DOMPoint[]) {
-  const center = circleCenter(outer[40], outer[80], outer[120]);
+  const center = circleCenter(outer[22], outer[44], outer[66]);
   const theta = (p: DOMPoint) => Math.atan2(p.y - center.y, p.x - center.x);
   const first = theta(outer[0]);
   let sweep = 0;
@@ -75,7 +75,7 @@ export default function OrvixSplashMark() {
   const ring = useRef<SVGPathElement>(null);
   const accent = useRef<SVGPathElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mark = svg.current;
     const black = ring.current;
     const green = accent.current;
@@ -112,8 +112,8 @@ export default function OrvixSplashMark() {
     function frame(now: number) {
       if (!black || !green) return;
       const elapsed = now - start;
-      const t = easeInOutCubic((elapsed - 70) / 1350);
-      const a = easeInOutCubic((elapsed - 1370) / 340);
+      const t = easeInOutCubic((elapsed - 25) / 530);
+      const a = easeInOutCubic((elapsed - 515) / 135);
       if (t < 1) {
         black.setAttribute('d', bend(t));
       } else if (!ringSettled) {
@@ -141,10 +141,21 @@ export default function OrvixSplashMark() {
   }, []);
 
   return (
-    <svg ref={svg} viewBox="0 0 1240 1240" width="145" height="145" aria-hidden="true" focusable="false"
+    <svg ref={svg} viewBox="0 0 1240 1240" width="128" height="128" aria-hidden="true" focusable="false"
       style={{ display: 'block', maxWidth: '55vw', height: 'auto' }}>
       <path ref={ring} d={BAR} fill="#171717" />
       <path ref={accent} d={ACCENT} fill="#00CC39" opacity="0" />
     </svg>
+  );
+}
+
+export function OrvixRouteLoading() {
+  return (
+    <div data-orvix-route-loading="" role="status" aria-label="ORVIX" className="grid min-h-[100dvh] place-items-center bg-white">
+      <svg viewBox="0 0 1240 1240" width="96" height="96" aria-hidden="true">
+        <path d={FINAL} fill="#171717" />
+        <path d={ACCENT} fill="#00CC39" />
+      </svg>
+    </div>
   );
 }
