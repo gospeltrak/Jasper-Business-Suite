@@ -3475,7 +3475,7 @@ export default function DashboardSalesList({
                     style={{boxShadow: '0 1px 6px rgba(0,0,0,0.06)'}}
                   >
                     {/* Top accent + type + doc number */}
-                    <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
+                    <div className="flex items-center justify-between px-4 pt-2.5 pb-1.5 sm:pt-3.5 sm:pb-2">
                       <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-lg"
                         style={{ background: typeColor.bg, color: typeColor.text, border: `1px solid ${typeColor.border}` }}>
                         {getDocumentLabel(doc.type)}
@@ -3487,7 +3487,7 @@ export default function DashboardSalesList({
                       </span>
                     </div>
 
-                    <div className="px-4 pb-3">
+                    <div className="px-4 pb-2 sm:pb-3">
                       {/* Customer + date */}
                       <p className="font-extrabold text-slate-900 text-[13px] leading-tight truncate">
                         {doc.customerName || 'Customer'}
@@ -3507,7 +3507,7 @@ export default function DashboardSalesList({
                       </div>
 
                       {/* Total + actions */}
-                      <div className="flex items-center justify-between mt-3 pt-3 border-t border-slate-50">
+                      <div className="flex items-center justify-between mt-1.5 pt-1.5 sm:mt-3 sm:pt-3 border-t border-slate-50">
                         <p className="font-black text-slate-900 text-[15px] font-mono">
                           {money(totals.total)}
                         </p>
