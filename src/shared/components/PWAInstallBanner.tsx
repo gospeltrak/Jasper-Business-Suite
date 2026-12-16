@@ -207,23 +207,15 @@ function usePersonalizedManifest({
   }, [appId, businessLogo, businessName, enabled, startUrl, tenantId]);
 }
 
-function BusinessIdentity({ businessName, businessLogo }: Pick<PWAInstallBannerProps, 'businessName' | 'businessLogo'>) {
-  const name = safeBusinessName(businessName);
-
-  return businessLogo ? (
+function OrvixInstallIcon() {
+  return (
     <img
-      src={businessLogo}
-      alt={`${name} business logo`}
+      src="/pwa/orvix-v2/icon-192.png"
+      alt=""
+      width={56}
+      height={56}
       className="h-14 w-14 shrink-0 rounded-2xl bg-white object-contain p-1.5 shadow-lg"
-      referrerPolicy="no-referrer"
     />
-  ) : (
-    <div
-      aria-label={`${name} business logo`}
-      className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-500 text-lg font-black text-white shadow-lg"
-    >
-      {businessInitials(name)}
-    </div>
   );
 }
 
@@ -365,7 +357,7 @@ export default function PWAInstallBanner(props: PWAInstallBannerProps) {
           </div>
           <div className="px-5 pb-5 pt-2 sm:pt-5">
             <div className="mb-4 flex items-center gap-3">
-              <BusinessIdentity businessName={name} businessLogo={businessLogo} />
+              <OrvixInstallIcon />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-black leading-tight text-white">{name}</p>
                 <p className="mt-0.5 truncate text-[11px] text-slate-400">{host}</p>
@@ -407,7 +399,7 @@ export default function PWAInstallBanner(props: PWAInstallBannerProps) {
             {iosStep === 'initial' ? (
               <>
                 <div className="mb-4 flex items-center gap-3">
-                  <BusinessIdentity businessName={name} businessLogo={businessLogo} />
+                  <OrvixInstallIcon />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-black leading-tight text-white">{name}</p>
                     <p className="mt-0.5 text-[11px] text-slate-400">Add this business app to Home Screen</p>
