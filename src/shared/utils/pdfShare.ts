@@ -865,6 +865,20 @@ const createVisualA4Pdf = async (source: HTMLElement) => {
     background: '#ffffff',
   });
   clone.querySelectorAll('button,[role="button"],input,textarea,select,.print\\:hidden').forEach(node => node.remove());
+  // Only the sales A4 template has this header and section layout.
+  const salesBody = source.id === 'sales-document-a4-pdf-template'
+    ? clone.querySelector<HTMLElement>(':scope > div')
+    : null;
+  const identity = salesBody?.querySelector<HTMLElement>(':scope > div:first-child > div:first-child');
+  if (identity) {
+    // Give contact lines the available width even when the embedded font
+    // measures differently from the preview font during SVG capture.
+    identity.style.flex = '1 1 0%';
+    identity.style.overflowWrap = 'anywhere';
+    identity.querySelectorAll('p').forEach(line => {
+      Object.assign(line.style, { height: 'auto', lineHeight: '16px', marginTop: '2px' });
+    });
+  }
   host.appendChild(clone);
   document.body.appendChild(host);
 
@@ -891,12 +905,34 @@ const createVisualA4Pdf = async (source: HTMLElement) => {
     // 794 × 1123 is the browser A4 canvas. Its rounded pixel height can be one
     // pixel taller than the PDF ratio, which must not create a blank second page.
     const sliceHeight = canvas.height <= standardSliceHeight + 4 ? canvas.height : standardSliceHeight;
+    // Keep each sales section (including all totals) or individual item
+    // row intact. Coordinates must be in bitmap pixels, not CSS pixels.
+    const scale = canvas.height / captureOptions.height;
+    const inset = salesBody && canvas.height > sliceHeight ? Math.round(32 * scale) : 0;
+    const origin = clone.getBoundingClientRect().top;
+    const blocks = Array.from(salesBody?.children ?? []).flatMap(section => {
+      const rows = Array.from(section.querySelectorAll('tr'));
+      return rows.length ? rows : [section];
+    }).map(node => {
+      const rect = node.getBoundingClientRect();
+      return { top: Math.floor((rect.top - origin) * scale), bottom: Math.ceil((rect.bottom - origin) * scale) };
+    });
     let sourceY = 0;
     let page = 0;
 
     while (sourceY < canvas.height) {
       if (page > 0 && canvas.height - sourceY < 8) break;
-      const currentHeight = Math.min(sliceHeight, canvas.height - sourceY);
+      const topMargin = page > 0 ? inset : 0;
+      const capacity = sliceHeight - topMargin;
+      const remaining = canvas.height - sourceY;
+      let currentHeight = Math.min(capacity, remaining);
+      if (inset && remaining > capacity) {
+        const limit = sourceY + capacity - inset;
+        const crossing = blocks.find(block => block.top < limit && block.bottom > limit);
+        // Oversized sections must still make forward progress.
+        const end = crossing && crossing.top > sourceY ? crossing.top : limit;
+        currentHeight = end - sourceY;
+      }
       const pageCanvas = document.createElement('canvas');
       pageCanvas.width = canvas.width;
       pageCanvas.height = currentHeight;
@@ -907,7 +943,7 @@ const createVisualA4Pdf = async (source: HTMLElement) => {
       context.drawImage(canvas, 0, sourceY, canvas.width, currentHeight, 0, 0, canvas.width, currentHeight);
       if (page > 0) pdf.addPage();
       const imageHeight = pageWidth * (currentHeight / canvas.width);
-      pdf.addImage(pageCanvas.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, pageWidth, imageHeight, undefined, 'FAST');
+      pdf.addImage(pageCanvas.toDataURL('image/jpeg', 0.96), 'JPEG', 0, topMargin / canvas.width * pageWidth, pageWidth, imageHeight, undefined, 'FAST');
       sourceY += currentHeight;
       page += 1;
     }
