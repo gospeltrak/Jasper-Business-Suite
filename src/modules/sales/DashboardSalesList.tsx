@@ -1,3 +1,4 @@
+import SalesHesabu from './SalesHesabu';
 import { getSaleCheckoutPaid, getProductSalesTotal, getProductSalesCollected, getProductSalesDue } from './utils/salePaymentTotals';
 import React, { useState, useRef, useEffect, FormEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -219,7 +220,7 @@ export default function DashboardSalesList({
   subscriptionStatus,
   onSendToDeliveryNote
 }: DashboardSalesListProps) {
-  const { lang: receiptLanguage } = useTranslation();
+  const { lang: receiptLanguage, t } = useTranslation();
   const currency = activeTenant.currency;
 
   const [viewingSaleDetail, setViewingSaleDetail] = useState<Sale | null>(null);
@@ -294,27 +295,30 @@ export default function DashboardSalesList({
   const branchWorkspace = useOptionalBranchContext();
   const physicalBranchCount = branchWorkspace?.snapshot?.directory?.physicalBranchCount ?? 1;
   const canUseCrossBranchDocuments = activePlanId === 'tanzanite' && !subscriptionStatus?.isExpired && physicalBranchCount > 1;
-  const canUseTillSettlement = activePlanId !== 'ruby';
+  const isProPortal = typeof window !== 'undefined' && window.location.pathname === '/pro';
+  const showHesabu = !isProPortal && rolePermissions?.cashAndBank?.read === true;
+  const canUseTillSettlement = isProPortal && activePlanId !== 'ruby';
+  const showSettlementTab = canUseTillSettlement || showHesabu;
 
   useEffect(() => {
-    if (!canUseTillSettlement && activeSubTab === 'settlement') {
+    if (!showSettlementTab && activeSubTab === 'settlement') {
       setActiveSubTab('sales');
     }
-  }, [activeSubTab, canUseTillSettlement]);
+  }, [activeSubTab, showSettlementTab]);
 
   const salesSubTabs = [
     { id: 'sales', icon: <Receipt className="w-4 h-4" />, label: 'Receipts', color: '#4f46e5' },
     { id: 'debts', icon: <Coins className="w-4 h-4" />, label: 'Credit & Debts', color: '#d97706', badge: sales.filter(s=>s.paymentMethod==='Credit'&&getProductSalesDue(s)>0).length },
-    { id: 'settlement', icon: <Building className="w-4 h-4" />, label: 'Till Settlement', color: '#7c3aed' },
+    { id: 'settlement', icon: <Building className="w-4 h-4" />, label: showHesabu ? t('Totals') : 'Till Settlement', color: '#7c3aed' },
     { id: 'documents', icon: <FileText className="w-4 h-4" />, label: 'Quotes & Invoices', color: '#0d9488' },
-  ].filter(tab => tab.id !== 'settlement' || canUseTillSettlement);
+  ].filter(tab => tab.id !== 'settlement' || showSettlementTab);
 
   const mobileSalesSubTabs = [
     { id: 'sales', icon: <Receipt className="w-[18px] h-[18px]" />, label: 'Receipts', color: '#10b981', activeBg: '#10b981' },
     { id: 'debts', icon: <Coins className="w-[18px] h-[18px]" />, label: 'Debts', color: '#10b981', activeBg: '#10b981', badge: sales.filter(s => s.paymentMethod === 'Credit' && getProductSalesDue(s) > 0).length },
-    { id: 'settlement', icon: <Building className="w-[18px] h-[18px]" />, label: 'Settle', color: '#10b981', activeBg: '#10b981' },
+    { id: 'settlement', icon: <Building className="w-[18px] h-[18px]" />, label: showHesabu ? t('Totals') : 'Settle', color: '#10b981', activeBg: '#10b981' },
     { id: 'documents', icon: <FileText className="w-[18px] h-[18px]" />, label: 'Quotes', color: '#10b981', activeBg: '#10b981' },
-  ].filter(tab => tab.id !== 'settlement' || canUseTillSettlement);
+  ].filter(tab => tab.id !== 'settlement' || showSettlementTab);
 
   const toNumber = (value: unknown, fallback = 0) => {
     const parsed = Number(value);
@@ -2532,7 +2536,12 @@ export default function DashboardSalesList({
         );
       })()}
       {/* SECTION C: CASH DRAWER SHIFT CLOSE & SETTLEMENTS (PAYMENT-INS) */}
-      {activeSubTab === 'settlement' && (() => {
+      {activeSubTab === 'settlement' && showHesabu && (
+        <SalesHesabu key={JSON.stringify([activeTenant.id, activeBranchId])}
+          tenantId={activeTenant.id} branchId={activeBranchId || null}
+          branchLoading={Boolean(branchWorkspace?.isLoading || branchWorkspace?.switchingBranch)} />
+      )}
+      {activeSubTab === 'settlement' && canUseTillSettlement && (() => {
         const totalExpectedCalculated = Number(settleOpeningFloat) + expectedTodayDrawerSales + Number(settleShiftPayIns) - Number(settleShiftPayOuts);
         const discrepancyVal = settleActualDrawerCount !== '' ? (Number(settleActualDrawerCount) - totalExpectedCalculated) : 0;
 

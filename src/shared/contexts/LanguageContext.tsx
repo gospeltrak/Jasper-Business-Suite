@@ -60,6 +60,14 @@ const BUSINESS_DICTIONARY: Record<string, Record<string, string>> = {
     "discard": "Cancel"
   },
   sw: {
+    "totals": "Hesabu",
+    "recorded opening balance": "Salio la kuanzia",
+    "difference": "Tofauti",
+    "expected closing balance": "Salio linalotarajiwa",
+    "no account movements in this period.": "Hakuna pesa iliyoingia au kutoka kwa muda huu.",
+    "loading account movements…": "Inapakia hesabu…",
+    "could not load account movements.": "Hesabu hazikupatikana.",
+    "choose a shorter date range.": "Chagua muda mfupi zaidi.",
     "account identifier": "Namba ya simu au barua pepe",
     "active stock": "Bidhaa zilizopo",
     "aggregate outflow": "Jumla ya matumizi",
