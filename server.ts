@@ -17,7 +17,9 @@ import {
 } from './shared/safeErrors.js';
 import { createSafeServerError } from './serverSafeErrors.js';
 import { isStrictPlatformAdminProfile } from './shared/platformAdminAuth.js';
-import { getPrismaClient, isPrismaConfigured } from './src/server/prisma.js';
+import { Pool } from 'pg';
+import { mountNativeOfflineRoutes } from './src/server/nativeOfflineRoutes.js';
+import { assertSafePrismaConnectionUrls, getPrismaClient, isPrismaConfigured } from './src/server/prisma.js';
 import { processWorkspaceNormalizationQueue } from './src/server/workspaceNormalizationWorker.js';
 import { sendTelegramAlert } from './src/server/telegramAlerts.js';
 
@@ -1076,6 +1078,29 @@ export async function createApp(options: { serveClient?: boolean } = {}) {
   app.use('/api', protectBrowserApiMutations);
 
   app.use(express.json({ limit: '8mb' }));
+
+  // Intentionally disabled unless the Android offline release is enabled.
+  // Uses the existing ORVIX Supabase pooler; no paid add-on or polling job.
+  if (process.env.ORVIX_NATIVE_OFFLINE_ENABLED === 'true' && process.env.DATABASE_URL?.trim() && supabaseAdmin) {
+    const connectionString = process.env.DATABASE_URL.trim();
+    assertSafePrismaConnectionUrls(connectionString);
+    const pool = new Pool({
+      connectionString,
+      max: 2,
+      connectionTimeoutMillis: 5_000,
+      idleTimeoutMillis: 10_000,
+      allowExitOnIdle: true,
+    });
+    mountNativeOfflineRoutes(app, {
+      pool,
+      async verifyActor(req) {
+        const token = getBearerToken(req);
+        if (!token) return null;
+        const { data, error } = await supabaseAdmin.auth.getUser(token);
+        return error ? null : data?.user?.id ?? null;
+      },
+    });
+  }
 
   // Affiliate-only, read-only tenant activity aggregate. Never return raw sessions,
   // user agents, device IDs, IPs or tenants outside this affiliate's verified referrals.
