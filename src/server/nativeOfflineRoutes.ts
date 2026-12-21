@@ -3,9 +3,9 @@ import {randomUUID} from 'node:crypto';
 import {
   OfflineLedgerConflict, withOfflineLedgerTransaction,
   type OfflineSqlClient,type OfflineSqlPool,type VerifiedOfflineCaller,type OfflineCommand,
-} from './nativeOfflineLedger';
-import {verifyAndroidDevice} from './nativeOfflineDevice';
-import {authorizeOrvixOfflineScope,enrollOrvixOfflineAndroid,syncOrvixOfflineAndroid} from './nativeOfflineOrvixPosting';
+} from './nativeOfflineLedger.js';
+import {verifyAndroidDevice} from './nativeOfflineDevice.js';
+import {authorizeOrvixOfflineScope,enrollOrvixOfflineAndroid,syncOrvixOfflineAndroid} from './nativeOfflineOrvixPosting.js';
 
 type Bindings={
   pool:OfflineSqlPool;

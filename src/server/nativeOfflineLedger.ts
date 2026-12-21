@@ -1,5 +1,5 @@
-import type { ServerReceipt, OperationKind } from '../native/offlineConflictEngine';
-import { canonicalOfflinePayload, offlinePayloadDigest } from '../native/offlinePayloadDigest';
+import type { ServerReceipt, OperationKind } from '../native/offlineConflictEngine.js';
+import { canonicalOfflinePayload, offlinePayloadDigest } from '../native/offlinePayloadDigest.js';
 
 /**
  * Server-only database transaction boundary. NEVER import this file from Vite

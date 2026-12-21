@@ -1,5 +1,5 @@
-import { OfflineLedgerConflict, type OfflineCommand, type OfflineSqlClient, type OfflineSqlPool, type VerifiedOfflineCaller } from './nativeOfflineLedger';
-import { enrollOfflineAndroid, syncEnrolledAndroid } from './nativeOfflineDevice';
+import { OfflineLedgerConflict, type OfflineCommand, type OfflineSqlClient, type OfflineSqlPool, type VerifiedOfflineCaller } from './nativeOfflineLedger.js';
+import { enrollOfflineAndroid, syncEnrolledAndroid } from './nativeOfflineDevice.js';
 
 type Json = Record<string, unknown>;
 type Stock = Json & { id: string; branchId: string; productId: string; quantity: number; shopStockQty: number; storeStockQty: number };
