@@ -18,7 +18,7 @@ import {
 import { createSafeServerError } from './serverSafeErrors.js';
 import { isStrictPlatformAdminProfile } from './shared/platformAdminAuth.js';
 import { Pool } from 'pg';
-import { mountNativeOfflineRoutes } from './src/server/nativeOfflineRoutes.js';
+import { mountNativeOfflineRoutes, readNativeOfflinePilotScope } from './src/server/nativeOfflineRoutes.js';
 import { assertSafePrismaConnectionUrls, getPrismaClient, isPrismaConfigured } from './src/server/prisma.js';
 import { processWorkspaceNormalizationQueue } from './src/server/workspaceNormalizationWorker.js';
 import { sendTelegramAlert } from './src/server/telegramAlerts.js';
@@ -1081,7 +1081,8 @@ export async function createApp(options: { serveClient?: boolean } = {}) {
 
   // Intentionally disabled unless the Android offline release is enabled.
   // Uses the existing ORVIX Supabase pooler; no paid add-on or polling job.
-  if (process.env.ORVIX_NATIVE_OFFLINE_ENABLED === 'true' && process.env.DATABASE_URL?.trim() && supabaseAdmin) {
+  const nativeOfflinePilotScope = readNativeOfflinePilotScope(process.env);
+  if (nativeOfflinePilotScope && process.env.DATABASE_URL?.trim() && supabaseAdmin) {
     const connectionString = process.env.DATABASE_URL.trim();
     assertSafePrismaConnectionUrls(connectionString);
     const pool = new Pool({
@@ -1093,6 +1094,7 @@ export async function createApp(options: { serveClient?: boolean } = {}) {
     });
     mountNativeOfflineRoutes(app, {
       pool,
+      pilotScope: nativeOfflinePilotScope,
       async verifyActor(req) {
         const token = getBearerToken(req);
         if (!token) return null;

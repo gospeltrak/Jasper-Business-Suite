@@ -7,13 +7,24 @@ import {
 import {verifyAndroidDevice} from './nativeOfflineDevice.js';
 import {authorizeOrvixOfflineScope,enrollOrvixOfflineAndroid,syncOrvixOfflineAndroid} from './nativeOfflineOrvixPosting.js';
 
+export type NativeOfflinePilotScope = Readonly<{tenantId:string;branchId:string}>;
 type Bindings={
   pool:OfflineSqlPool;
+  pilotScope:NativeOfflinePilotScope;
   /** Actual server-side identity verification. Never read actorId from JSON. */
   verifyActor(req:Request):Promise<string|null>;
 };
 const id=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const deviceSecret=(req:Request)=>req.get('x-orvix-offline-device')??'';
+
+/** A global flag alone cannot turn on offline for all customers. */
+export function readNativeOfflinePilotScope(env:Record<string,string|undefined>):NativeOfflinePilotScope|null{
+  if(env.ORVIX_NATIVE_OFFLINE_ENABLED!=='true')return null;
+  const tenantId=env.ORVIX_NATIVE_OFFLINE_PILOT_TENANT_ID?.trim()??'';
+  const branchId=env.ORVIX_NATIVE_OFFLINE_PILOT_BRANCH_ID?.trim()??'';
+  return id.test(tenantId)&&id.test(branchId)?Object.freeze({tenantId,branchId}):null;
+}
+
 
 async function buildSnapshot(tx:OfflineSqlClient,caller:VerifiedOfflineCaller,through:number){
   const found=await tx.query(`SELECT private.normalized_business_snapshot($1::uuid,ARRAY['branchStocks','products']::text[]) AS data`,[caller.tenantId]);
@@ -47,6 +58,10 @@ function declared(op:any){
     &&typeof op.createdAt==='string'&&typeof op.baseSnapshotRevision==='string'&&!!op.baseSnapshotRevision;
 }
 export function mountNativeOfflineRoutes(router:Router,b:Bindings){
+  // Defense in depth: invalid/missing scope registers no routes.
+  const scope=b.pilotScope;
+  if(!scope||!id.test(scope.tenantId)||!id.test(scope.branchId))return;
+  const allowedTenant=scope.tenantId,allowedBranch=scope.branchId;
   function mount(path:string,work:(req:Request,c:VerifiedOfflineCaller)=>Promise<object>){
     router.post('/api/native-offline/'+path,async(req:Request,res:Response)=>{
       res.set('Cache-Control','no-store');
@@ -55,6 +70,8 @@ export function mountNativeOfflineRoutes(router:Router,b:Bindings){
         if(!actorId||!id.test(actorId))return res.status(401).json({code:'sign_in_required'});
         const input=req.body??{};
         if(!id.test(input.tenantId??'')||!id.test(input.branchId??''))return res.status(400).json({code:'invalid_workspace'});
+        // Enforce rollout scope for all endpoints before touching a database.
+        if(input.tenantId!==allowedTenant||input.branchId!==allowedBranch)return res.status(403).json({code:'offline_access_denied'});
         return res.json(await work(req,{actorId,tenantId:input.tenantId,branchId:input.branchId}));
       }catch(e){
         // Never expose database errors, payloads, account balances or credentials.
