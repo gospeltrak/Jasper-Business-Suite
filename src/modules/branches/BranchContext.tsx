@@ -31,10 +31,33 @@ interface BranchContextValue {
 
 const BranchContext = createContext<BranchContextValue | null>(null);
 const branchSnapshotCache = new Map<string, BranchWorkspaceSnapshot>();
+const inFlightBranchBootstrap = new Map<string, Promise<BranchWorkspaceSnapshot>>();
+const BRANCH_BOOTSTRAP_TIMEOUT_MS = 12000;
+
+// App prefetch and BranchProvider share one request. Never let a hung read or
+// a late response from another tenant keep the dashboard behind a blank gate.
+export function loadSharedBranchBootstrap(tenantKey: string): Promise<BranchWorkspaceSnapshot> {
+  const existing = inFlightBranchBootstrap.get(tenantKey);
+  if (existing) return existing;
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error('Branch information is taking longer to load.'));
+    }, BRANCH_BOOTSTRAP_TIMEOUT_MS);
+  });
+  const request = Promise.race([loadBranchWorkspace(controller.signal), timeout]).finally(() => {
+    clearTimeout(timer);
+    if (inFlightBranchBootstrap.get(tenantKey) === request) inFlightBranchBootstrap.delete(tenantKey);
+  });
+  inFlightBranchBootstrap.set(tenantKey, request);
+  return request;
+}
 
 export const preloadBranchWorkspace = async (tenantKey: string): Promise<void> => {
   if (!tenantKey || branchSnapshotCache.has(tenantKey)) return;
-  const snapshot = await loadBranchWorkspace();
+  const snapshot = await loadSharedBranchBootstrap(tenantKey);
   branchSnapshotCache.set(tenantKey, snapshot);
 };
 
@@ -66,17 +89,13 @@ export function BranchProvider({
   const [switchingToBranchName, setSwitchingToBranchName] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const requestIdRef = useRef(0);
-  const refreshAbortRef = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async () => {
     const requestId = ++requestIdRef.current;
-    refreshAbortRef.current?.abort();
-    const controller = new AbortController();
-    refreshAbortRef.current = controller;
     if (!branchSnapshotCache.has(tenantKey)) setIsLoading(true);
     setError(null);
     try {
-      const nextSnapshot = await loadBranchWorkspace(controller.signal);
+      const nextSnapshot = await loadSharedBranchBootstrap(tenantKey);
       if (requestId === requestIdRef.current) {
         branchSnapshotCache.set(tenantKey, nextSnapshot);
         setSnapshot(nextSnapshot);
@@ -98,7 +117,6 @@ export function BranchProvider({
     else void refresh();
     return () => {
       requestIdRef.current += 1;
-      refreshAbortRef.current?.abort();
     };
   }, [tenantKey, refresh]);
 

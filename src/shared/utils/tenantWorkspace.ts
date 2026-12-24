@@ -83,7 +83,20 @@ const PAGINATED_WORKSPACE_COLLECTIONS: PaginatedWorkspaceCollection[] = [
   'deliveries',
   'purchases',
 ];
-const WORKSPACE_PAGE_SIZE = 1000;
+const WORKSPACE_PAGE_SIZE = 200;
+const WORKSPACE_PAGE_CONCURRENCY = 2;
+const incompleteNormalizedLedgers = new Set<string>();
+export const hasIncompleteTenantWorkspace = (tenantId: string) => incompleteNormalizedLedgers.has(tenantId);
+
+const waitForRetry = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+// Retry only transport outages/statement cancellations. Authorization, validation,
+// barcode uniqueness and other non-transient business failures must stay errors.
+const isTransientWorkspaceError = (error: any, status?: number): boolean => {
+  const code = String(error?.code || '');
+  return ['57014', '55P03', '40P01', '40001', 'PGRST000', 'PGRST001', 'PGRST002'].includes(code)
+    || (!code && ([0, 502, 503, 504].includes(Number(status))
+      || /failed to fetch|network error|network request failed|timeout|timed out/i.test(String(error?.message || error || ''))));
+};
 
 export const readCachedWorkspace = (tenantId: string): TenantWorkspace | null => {
   return runtimeWorkspaces.get(tenantId) || null;
@@ -114,20 +127,28 @@ const loadNormalizedWorkspaceLedgers = async (client: any): Promise<Partial<Tena
   let pending = [...PAGINATED_WORKSPACE_COLLECTIONS];
 
   while (pending.length > 0) {
-    const pages = await Promise.all(pending.map(async (collection): Promise<WorkspacePage | null> => {
-      const cursor = cursors[collection];
-      const { data, error } = await client.rpc('get_current_branch_workspace_page', {
-        p_collection: collection,
-        p_limit: WORKSPACE_PAGE_SIZE,
-        p_cursor_timestamp: cursor?.timestamp || null,
-        p_cursor_id: cursor?.id || null,
-      });
-      if (error) {
-        console.warn(`[workspace] normalized ${collection} page error:`, error.message);
-        return null;
-      }
-      return data as WorkspacePage;
-    }));
+    // Limit concurrent pages to avoid stampeding the same database connection
+    // pool. A failed page retries itself, not all four ledgers/full workspace.
+    const pages: Array<WorkspacePage | null> = [];
+    for (let offset = 0; offset < pending.length; offset += WORKSPACE_PAGE_CONCURRENCY) {
+      const batch = pending.slice(offset, offset + WORKSPACE_PAGE_CONCURRENCY);
+      pages.push(...await Promise.all(batch.map(async (collection): Promise<WorkspacePage | null> => {
+        const cursor = cursors[collection];
+        const args = { p_collection: collection, p_limit: WORKSPACE_PAGE_SIZE,
+          p_cursor_timestamp: cursor?.timestamp || null, p_cursor_id: cursor?.id || null };
+        let result = await client.rpc('get_current_branch_workspace_page', args);
+        if (result.error && isTransientWorkspaceError(result.error, result.status)) {
+          await waitForRetry(600);
+          result = await client.rpc('get_current_branch_workspace_page', args);
+        }
+        if (result.error) {
+          // Only a missing legacy RPC permits full-workspace compatibility fallback.
+          if (['PGRST202','42883'].includes(String(result.error.code || ''))) return null;
+          throw new Error(`Unable to load ${collection} history; will retry safely.`);
+        }
+        return result.data as WorkspacePage;
+      })));
+    }
 
     if (pages.some(page => !page || page.fallbackRequired || page.readSource !== 'normalized')) {
       return null;
@@ -182,6 +203,17 @@ const normalizeWorkspace = (workspace: Partial<TenantWorkspace> | null | undefin
     saleTombstones:      workspace.saleTombstones      || {},
   };
 };
+
+/** Exact semantic JSON equality, not a timestamp-only or hash-based guess. */
+export function sameNormalizedWorkspace(incoming: TenantWorkspace, confirmed: TenantWorkspace): boolean {
+  const canonical = (value: any): any => Array.isArray(value) ? value.map(canonical)
+    : value && typeof value === 'object'
+      ? Object.fromEntries(Object.keys(value).sort().filter(key => value[key] !== undefined).map(key => [key, canonical(value[key])]))
+      : value;
+  const { businessStorage: _incomingStorage, ...draft } = incoming;
+  const { businessStorage: _confirmedStorage, ...saved } = confirmed;
+  return JSON.stringify(canonical(draft)) === JSON.stringify(canonical(saved));
+}
 
 const scopedArray = (payload: any, tenantId: string): any[] => {
   if (Array.isArray(payload)) return payload;
@@ -427,6 +459,7 @@ type WorkspaceCoreResult = {
 // just-in-progress historical ledgers.
 const inFlightCoreLoads = new Map<string, Promise<WorkspaceCoreResult | null>>();
 const inFlightLedgerLoads = new Map<string, Promise<void>>();
+const workspaceLoadEpoch = new Map<string, number>();
 
 export async function waitForTenantWorkspaceLoad(tenantId: string): Promise<void> {
   const core = inFlightCoreLoads.get(tenantId);
@@ -458,12 +491,14 @@ async function fetchWorkspaceCore(tenantId: string): Promise<WorkspaceCoreResult
         const payload = scopedResult.data.payload as TenantWorkspace;
         const complete = scopedResult.data.readSource !== 'normalized_paginated';
         if (complete) {
+          incompleteNormalizedLedgers.delete(tenantId);
           const scoped = normalizeWorkspace(payload);
           if (!scoped) return null;
           writeLocalSaleTombstones(tenantId, scoped.saleTombstones || {});
           cacheWorkspace(tenantId, scoped);
           return { payload: scoped, complete: true };
         }
+        incompleteNormalizedLedgers.add(tenantId);
         return { payload, complete: false };
       }
       const missingRpc = ['PGRST202', '42883'].includes(String(scopedResult.error?.code || ''));
@@ -562,6 +597,8 @@ async function fetchWorkspaceCore(tenantId: string): Promise<WorkspaceCoreResult
 
 async function completeWorkspaceLedgers(tenantId: string, core: WorkspaceCoreResult): Promise<void> {
   if (core.complete) return;
+  const loadEpoch = workspaceLoadEpoch.get(tenantId) || 0;
+  const productRevisionAtStart = runtimeProductsUpdatedAt.get(tenantId);
   const client = await getConfiguredClient();
   if (!client) return;
   try {
@@ -576,8 +613,19 @@ async function completeWorkspaceLedgers(tenantId: string, core: WorkspaceCoreRes
     }
     const scoped = normalizeWorkspace(payload);
     if (!scoped) return;
+    if (loadEpoch !== (workspaceLoadEpoch.get(tenantId) || 0)) return;
     writeLocalSaleTombstones(tenantId, scoped.saleTombstones || {});
+    // A foreground product acknowledgement can arrive while pages are loading.
+    // Preserve later catalogue and stock instead of overwriting it with core.
+    const latest = readCachedWorkspace(tenantId);
+    if (latest && runtimeProductsUpdatedAt.get(tenantId) !== productRevisionAtStart) {
+      scoped.products = mergeProductsForSync(latest.products, scoped.products, latest.productTombstones);
+      scoped.productTombstones = mergeProductTombstones(scoped.productTombstones, latest.productTombstones);
+      scoped.branchStocks = mergeRecordsById(latest.branchStocks || [], scoped.branchStocks || []);
+    }
+    if (loadEpoch !== (workspaceLoadEpoch.get(tenantId) || 0)) return;
     cacheWorkspace(tenantId, scoped);
+    incompleteNormalizedLedgers.delete(tenantId);
   } catch (e) {
     console.warn('[workspace] ledger load exception:', e);
   }
@@ -628,6 +676,7 @@ export async function loadTenantWorkspace(tenantId: string): Promise<TenantWorks
   const core = await loadTenantWorkspaceCore(tenantId);
   if (!core) return null;
   await waitForTenantWorkspaceLoad(tenantId);
+  if (hasIncompleteTenantWorkspace(tenantId)) return null;
   return readCachedWorkspace(tenantId) || core;
 }
 
@@ -643,6 +692,8 @@ const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 /** Reloads branch-scoped workspace data after the active branch changes. */
 export async function reloadTenantWorkspace(tenantId: string): Promise<TenantWorkspace | null> {
   if (!tenantId) return null;
+  workspaceLoadEpoch.set(tenantId, (workspaceLoadEpoch.get(tenantId) || 0) + 1);
+  incompleteNormalizedLedgers.delete(tenantId);
   inFlightCoreLoads.delete(tenantId);
   inFlightLedgerLoads.delete(tenantId);
   let core = await fetchWorkspaceCore(tenantId);
@@ -659,6 +710,7 @@ export async function reloadTenantWorkspace(tenantId: string): Promise<TenantWor
     inFlightLedgerLoads.set(tenantId, ledgers);
   }
   await waitForTenantWorkspaceLoad(tenantId);
+  if (hasIncompleteTenantWorkspace(tenantId)) return null;
   return readCachedWorkspace(tenantId) || core.payload;
 }
 
@@ -742,6 +794,7 @@ async function saveTenantWorkspaceNow(
   try {
     const currentSafe = readCachedWorkspace(tenantId);
     const remoteSafe = await remoteWorkspacePromise;
+    if (hasIncompleteTenantWorkspace(tenantId) && !remoteSafe) return false;
 
     const hasSaleDeletionIntent = Object.keys(workspace.saleTombstones || {}).length > 0;
     if (!workspaceHasBusinessData(workspace) && !hasSaleDeletionIntent) {
@@ -807,6 +860,12 @@ async function saveTenantWorkspaceNow(
       workspaceToSave.settings = options.allowSettingsWrite
         ? mergeSettingsForSync(workspaceToSave.settings, mergeBase.settings)
         : mergeBase.settings;
+    }
+
+    if (remoteSafe?.businessStorage === 'normalized' && sameNormalizedWorkspace(workspaceToSave, remoteSafe)) {
+      cacheWorkspace(tenantId, remoteSafe);
+      incompleteNormalizedLedgers.delete(tenantId);
+      return true;
     }
 
     if (protection.protectedKeys.length > 0) {
@@ -1052,16 +1111,19 @@ async function saveTenantProductsOnlyNow(
 
   try {
     if (typeof client.rpc === 'function') {
-      const result = await client.rpc(
-        stockAudit ? 'save_current_branch_products_with_adjustment' : 'save_current_branch_products',
-        {
-          p_products: products,
-          p_product_tombstones: productTombstones,
-          ...(stockAudit
-            ? { p_branch_stocks: branchStocks ?? null, p_adjustment: stockAudit }
-            : branchStocks !== undefined ? { p_branch_stocks: branchStocks } : {}),
-        },
-      );
+      const rpcName = stockAudit ? 'save_current_branch_products_with_adjustment' : 'save_current_branch_products';
+      const args = { p_products: products, p_product_tombstones: productTombstones,
+        ...(stockAudit ? { p_branch_stocks: branchStocks ?? null, p_adjustment: stockAudit }
+          : branchStocks !== undefined ? { p_branch_stocks: branchStocks } : {}) };
+      let result: any;
+      try { result = await client.rpc(rpcName, args); }
+      catch (error) { if (stockAudit || !isTransientWorkspaceError(error)) throw error; result = { error }; }
+      // Only ordinary catalogue saves are safe to replay with the exact same IDs.
+      // Never blindly replay an audited stock adjustment after an uncertain commit.
+      if (!stockAudit && result.error && isTransientWorkspaceError(result.error, result.status)) {
+        await waitForRetry(800);
+        result = await client.rpc(rpcName, args);
+      }
       const missingRpc = ['PGRST202', '42883'].includes(String(result.error?.code || ''));
       if (!result.error) {
         // A 200 without authoritative products is NOT proof of a durable write.
@@ -1072,6 +1134,18 @@ async function saveTenantProductsOnlyNow(
         }
         const cached = readCachedWorkspace(tenantId);
         const mergedProducts = result.data.products as Product[];
+        const acknowledged = new Map(mergedProducts.map(product => [product.id, product]));
+        // A partial acknowledgement cannot be called a saved variation group.
+        // Normal product edits still accept an authoritative newer price/stock.
+        if (products.some(product => {
+          if (productTombstones[product.id]) return false;
+          const row = acknowledged.get(product.id);
+          return !row || ((product.isVariationParent || product.variationParentId) && (
+            Boolean(row.isVariationParent) !== Boolean(product.isVariationParent)
+            || row.variationParentId !== product.variationParentId
+            || row.variationLabel !== product.variationLabel
+            || row.barcode !== product.barcode));
+        })) return false;
         const mergedTombstones = (result.data?.productTombstones || productTombstones) as Record<string, string>;
         cacheWorkspace(tenantId, {
           ...(cached || emptyWorkspace()),

@@ -812,6 +812,8 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
   const cloudWorkspaceLoadedRef = useRef(false);
   const localWorkspaceChangedAtRef = useRef(0);
   const skipNextWorkspaceSaveRef = useRef(false);
+  // The cloud workspace, not a React hydration effect, owns normalized ledgers.
+  const normalizedWorkspaceRef = useRef(false);
   const autosaveFailedRef = useRef(false);
   const settingsSaveVersionRef = useRef(0);
   const branchWorkspaceCacheRef = useRef(new Map<string, TenantWorkspace>());
@@ -872,6 +874,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
     let lastFullRefreshAt = Date.now();
     const MIN_RECOVERY_REFRESH_MS = 3 * 60 * 1000;
     cloudWorkspaceLoadedRef.current = false;
+    normalizedWorkspaceRef.current = false;
     localWorkspaceChangedAtRef.current = 0;
     setWorkspaceReady(false);
     setWorkspaceLoadFailed(false);
@@ -899,6 +902,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
       // (e.g. deleting a product) made locally while ledgers were still in
       // flight, since that snapshot has no idea the edit happened.
       if (coreReady) {
+        normalizedWorkspaceRef.current = workspace.businessStorage === 'normalized';
         const cloudBusinessName = String(workspace.settings?.business?.businessName || '').trim();
         setDatabaseBusinessName(cloudBusinessName);
         const workspaceProductTombstones = mergeProductTombstones(
@@ -1093,6 +1097,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
       });
     };
     const applyBranchWorkspace = (workspace: TenantWorkspace) => {
+      normalizedWorkspaceRef.current = workspace.businessStorage === 'normalized';
       skipNextWorkspaceSaveRef.current = true;
       const workspaceProductTombstones = mergeProductTombstones(
         readLocalProductTombstones(activeTenant.id),
@@ -1794,7 +1799,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
   const currentStaffCount = systemSettings.staffs?.length || 0;
 
   useEffect(() => {
-    if (!canWriteBusinessDataOnline()) return;
+    if (!workspaceReady || normalizedWorkspaceRef.current || !canWriteBusinessDataOnline()) return;
     Object.entries(salesMap).forEach(([tid, data]) => {
       saveData(
         tid,
@@ -1806,14 +1811,14 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
         ),
       );
     });
-  }, [salesMap]);
+  }, [salesMap, workspaceReady]);
 
   useEffect(() => {
-    if (!canWriteBusinessDataOnline()) return;
+    if (!workspaceReady || normalizedWorkspaceRef.current || !canWriteBusinessDataOnline()) return;
     Object.entries(expensesMap).forEach(([tid, data]) => {
       saveData(tid, 'expenses_map', { [tid]: data });
     });
-  }, [expensesMap]);
+  }, [expensesMap, workspaceReady]);
 
   const subStatus = checkSubscriptionStatus(
     subState,
@@ -2146,6 +2151,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
       })
       .then((didSave) => {
         if (!didSave) {
+          skipNextWorkspaceSaveRef.current = true;
           setProductsMap(prev => ({ ...prev, [activeTenant.id]: previousProducts }));
           addToast('Product changes could not be saved. Your previous saved data was kept — please check your connection and try again.', 'error');
         }
@@ -2153,6 +2159,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
       })
       .catch((error) => {
         console.warn('[Dashboard] Unable to immediately sync updated products workspace:', error);
+        skipNextWorkspaceSaveRef.current = true;
         setProductsMap(prev => ({ ...prev, [activeTenant.id]: previousProducts }));
         addToast('Product changes could not be saved. Your previous saved data was kept — please check your connection and try again.', 'error');
         return false;
@@ -2257,6 +2264,10 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
     if (!didSave) return false;
     // Apply the authoritative result only after catalogue and branch stock commit together.
     const durable = readCachedWorkspace(activeTenant.id);
+    // Acknowledged catalogue and stock state is not another autosave.
+    if (durable?.products || (branchStockUpdates !== undefined && durable?.branchStocks)) {
+      skipNextWorkspaceSaveRef.current = true;
+    }
     if (durable?.products) setProductsMap(prev => ({ ...prev, [activeTenant.id]: durable.products }));
     if (branchStockUpdates !== undefined && durable?.branchStocks) {
       setBranchStocksMap(prev => ({ ...prev, [activeTenant.id]: durable.branchStocks || [] }));
@@ -3486,7 +3497,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
   }
 
   if (user.role !== 'SuperAdmin' && !workspaceReady) {
-    return <WorkspaceBootstrapScreen />;
+    return <WorkspaceBootstrapScreen failed={workspaceLoadFailed} onRetry={() => window.location.reload()} />;
   }
 
   return (
@@ -5312,7 +5323,7 @@ export default function Dashboard(props: DashboardProps) {
   );
 }
 
-function WorkspaceBootstrapScreen() {
+function WorkspaceBootstrapScreen({ failed = false, onRetry }: { failed?: boolean; onRetry?: () => void } = {}) {
   const { getLogoUrl } = useTenantLogo();
   const { isDark } = useTheme();
 
@@ -5325,6 +5336,10 @@ function WorkspaceBootstrapScreen() {
           className="max-h-28 w-auto max-w-[min(70vw,18rem)] animate-pulse object-contain"
         />
         <span className="sr-only">Loading…</span>
+        {failed && <div className="mt-6 text-center text-sm text-slate-600 dark:text-slate-300">
+          <p>{document.documentElement.lang.toLowerCase().startsWith('sw') ? 'Taarifa zinachelewa kupakia.' : 'Business data is taking longer to load.'}</p>
+          {onRetry && <button type="button" onClick={onRetry} className="mt-3 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">{document.documentElement.lang.toLowerCase().startsWith('sw') ? 'Jaribu tena' : 'Try again'}</button>}
+        </div>}
       </div>
     </div>
   );
@@ -5333,7 +5348,7 @@ function WorkspaceBootstrapScreen() {
 function TenantDashboardGate(props: DashboardProps) {
   const branchContext = useBranchContext();
   if (!branchContext.snapshot) {
-    return <WorkspaceBootstrapScreen />;
+    return <WorkspaceBootstrapScreen failed={Boolean(branchContext.error)} onRetry={() => void branchContext.refresh()} />;
   }
   return <DashboardContent {...props} />;
 }

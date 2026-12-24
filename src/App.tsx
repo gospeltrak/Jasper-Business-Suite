@@ -10,7 +10,6 @@ import { configureOnlineStorage, resetOnlineStorage } from './shared/utils/onlin
 import { lazyWithReload } from './shared/utils/lazyWithReload';
 import SystemErrorPage, { type SystemErrorStatus } from './shared/components/SystemErrorPage';
 import { resolveProfileRolePermissions } from './shared/utils/profilePermissions';
-import { loadTenantWorkspace } from './shared/utils/tenantWorkspace';
 import { preloadBranchWorkspace } from './modules/branches/BranchContext';
 
 // Route-level code splitting keeps the large business workspaces out of the
@@ -199,9 +198,8 @@ export default function App() {
     setWorkspaceStorageReady(false);
 
     // These authoritative sources do not depend on legacy application_state.
-    // Start them together so Safari/mobile no longer waits for the optional
-    // onlineStorage hydration before beginning workspace and branch requests.
-    void loadTenantWorkspace(storageTenantId);
+    // Resolve branch permissions first. Dashboard owns the core/ledger load;
+    // do not start a second full workspace read while the route is mounting.
     void preloadBranchWorkspace(storageTenantId).catch(() => undefined);
 
     configureOnlineStorage(storageTenantId)
@@ -227,6 +225,14 @@ export default function App() {
         // simulating auth/admin/affiliate/partner subdomains on localhost or a
         // Vercel preview URL, where real wildcard subdomains aren't reachable.
         const portalOverride = new URLSearchParams(window.location.search).get('portal') || '';
+        const host = window.location.hostname.toLowerCase();
+        // The production root/app hosts and installed native app have fixed
+        // routing modes. No tenant lookup is needed to classify them; all
+        // authentication and branch permission checks still run normally.
+        if (!portalOverride && (host === 'app.orvix.africa' || host === 'orvix.africa' || host === 'www.orvix.africa')) {
+          if (!cancelled) setTenantDomainContext({kind: (host === 'orvix.africa' || host === 'www.orvix.africa') ? 'landing' : 'app',host,baseDomain:'orvix.africa'});
+          return;
+        }
         const resolveUrl = `/api/tenant/resolve?host=${encodeURIComponent(window.location.host)}${portalOverride ? `&portal=${encodeURIComponent(portalOverride)}` : ''}`;
         const cacheKey = `orvix_tenant_resolve:${resolveUrl}`;
         const cached = sessionStorage.getItem(cacheKey);
@@ -237,8 +243,15 @@ export default function App() {
             return;
           }
         }
-        const response = await fetch(resolveUrl, { cache: 'default' });
-        const payload = await response.json();
+        const controller = new AbortController();
+        let deadline: ReturnType<typeof setTimeout>;
+        const timeout = new Promise<never>((_, reject) => { deadline = setTimeout(() => { controller.abort(); reject(new Error('Domain resolver timed out')); }, 12000); });
+        const payload = await Promise.race([
+          fetch(resolveUrl, { cache: 'default', signal: controller.signal }).then(response => {
+            if (!response.ok) throw new Error('Domain resolver unavailable');
+            return response.json();
+          }), timeout,
+        ]).finally(() => clearTimeout(deadline));
         if (cancelled) return;
         const nextContext: TenantDomainContext = {
           kind: payload?.kind || 'app',
@@ -252,7 +265,8 @@ export default function App() {
         setTenantDomainContext(nextContext);
       } catch (error) {
         if (!cancelled) {
-          setTenantDomainContext({ kind: 'app', host: window.location.hostname, message: 'Domain resolver unavailable.' });
+          const host = window.location.hostname.toLowerCase();
+          setTenantDomainContext({ kind: host.endsWith('.orvix.africa') ? 'error' : 'app', host, message: 'Domain resolver unavailable.' });
         }
       }
     };
@@ -702,10 +716,12 @@ export default function App() {
     }
   };
 
+  const staticWorkspaceLoader = () => <div role="status" aria-label="Loading Orvix" className="flex min-h-[100dvh] items-center justify-center bg-white"><img src="/icon-512.png" alt="" className="h-[76px] w-[76px] object-contain" /></div>;
+
   // Dynamic Component switcher based on pathname
   const renderRoute = () => {
     if (tenantDomainContext.kind === 'loading') {
-      return <div className="min-h-[100dvh] bg-white" aria-hidden="true" />;
+      return staticWorkspaceLoader();
     }
 
     if (isRecoveringPassword) {
@@ -1008,9 +1024,7 @@ export default function App() {
           }}
         />
       )}
-      <Suspense fallback={(
-        <div className="min-h-[100dvh] bg-white" aria-hidden="true" />
-      )}>
+      <Suspense fallback={staticWorkspaceLoader()}>
         {renderRoute()}
       </Suspense>
     </div>

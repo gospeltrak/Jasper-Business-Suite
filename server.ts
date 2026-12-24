@@ -385,6 +385,7 @@ const blockedIpCache = new Set<string>();
 let blockedIpCacheLoadedAt = 0;
 const BLOCKED_IP_CACHE_TTL_MS = 30_000;
 
+let blockedIpRefreshInFlight: Promise<void> | null = null;
 const refreshBlockedIpCache = async () => {
   try {
     const { data, error } = await adminTable('ip_blocklist')
@@ -403,7 +404,15 @@ const refreshBlockedIpCache = async () => {
 
 const blockIpMiddleware = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
   if (Date.now() - blockedIpCacheLoadedAt > BLOCKED_IP_CACHE_TTL_MS) {
-    await refreshBlockedIpCache();
+    // Share an in-flight refresh instead of issuing one blocking DB query per
+    // request. The same blocklist, expiry and failure policy are retained.
+    if (!blockedIpRefreshInFlight) {
+      const refresh = refreshBlockedIpCache().finally(() => {
+        if (blockedIpRefreshInFlight === refresh) blockedIpRefreshInFlight = null;
+      });
+      blockedIpRefreshInFlight = refresh;
+    }
+    await blockedIpRefreshInFlight;
   }
   const ip = readClientIp(req);
   if (ip !== 'unknown' && blockedIpCache.has(ip)) {

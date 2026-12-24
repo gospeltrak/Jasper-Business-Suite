@@ -78,3 +78,26 @@ describe('durable product edits', () => {
     expect(transport.rpc.mock.calls[0][1]).not.toHaveProperty('p_branch_stocks');
   });
 });
+describe('variant acknowledgement and retry', () => {
+  beforeEach(() => transport.rpc.mockReset());
+  const parent = { ...product('parent'), isVariationParent: true, variationOptionName: 'Size' } as Product;
+  const child = { ...product('child'), variationParentId: parent.id, variationLabel: '500ml', barcode: '0012345' } as Product;
+  it('retries only a transient failure with identical IDs, timestamps and stock payload', async () => {
+    transport.rpc.mockResolvedValueOnce({data:null,error:{code:'57014',message:'statement timeout'}})
+      .mockResolvedValueOnce({data:{products:[parent,child],branchStocks:[]},error:null});
+    expect(await saveTenantProductsOnly('variant-retry', [parent,child], {}, [])).toBe(true);
+    expect(transport.rpc.mock.calls).toHaveLength(2);
+    expect(transport.rpc.mock.calls[0]).toEqual(transport.rpc.mock.calls[1]);
+    expect(readCachedWorkspace('variant-retry')?.products.map(p=>p.id)).toEqual(['parent','child']);
+  });
+  it('does not accept a partial acknowledgement as a saved variation group', async () => {
+    transport.rpc.mockResolvedValue({data:{products:[parent]},error:null});
+    expect(await saveTenantProductsOnly('variant-partial', [parent,child], {}, [])).toBe(false);
+    expect(transport.rpc).toHaveBeenCalledTimes(1);
+  });
+  it('does not retry a barcode constraint or permission denial', async () => {
+    transport.rpc.mockResolvedValue({data:null,error:{code:'23505',message:'duplicate barcode'}});
+    expect(await saveTenantProductsOnly('variant-collision',[parent,child],{},[])).toBe(false);
+    expect(transport.rpc).toHaveBeenCalledTimes(1);
+  });
+});
