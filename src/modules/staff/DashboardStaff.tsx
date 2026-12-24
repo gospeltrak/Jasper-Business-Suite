@@ -295,6 +295,13 @@ export default function DashboardStaff({
   const [successMessage, setSuccessMessage] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
   const [profilePassword, setProfilePassword] = useState('');
+  const [profileLoginEmail, setProfileLoginEmail] = useState('');
+  const [profilePasswordNotice, setProfilePasswordNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [staffLoginDirectory, setStaffLoginDirectory] = useState<{ tenantId: string; logins: Record<string, string> } | null>(null);
+  const [staffLoginDirectoryFailed, setStaffLoginDirectoryFailed] = useState(false);
+  const profileDirectoryReady = staffLoginDirectory?.tenantId === String(activeTenant.id);
+  const profileAuthUserId = profileDirectoryReady ? staffLoginDirectory?.logins[profileLoginEmail] : undefined;
+
   const [isSavingStaffCredentials, setIsSavingStaffCredentials] = useState(false);
   const [isRegisteringStaff, setIsRegisteringStaff] = useState(false);
   const [registrationError, setRegistrationError] = useState('');
@@ -318,14 +325,30 @@ export default function DashboardStaff({
         const client: any = await getSecureDataBridgeClient();
         const { data } = await client.auth.getSession();
         const token = data?.session?.access_token;
-        if (!token) return;
-        const response = await fetch('/api/staff/directory', {
-          headers: { Authorization: `Bearer ${token}` },
-          cache: 'no-store',
+        if (!token) throw new Error('Admin session is required.');
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 20000);
+        let result: any;
+        try {
+          const response = await fetch('/api/staff/directory', {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: 'no-store',
+            signal: controller.signal,
+          });
+          if (!response.ok) throw new Error('Staff directory unavailable.');
+          result = await response.json();
+        } finally {
+          clearTimeout(timer);
+        }
+        if (!live) return;
+        if (!Array.isArray(result.staff)) throw new Error('Staff directory unavailable.');
+        setStaffLoginDirectory({
+          tenantId: String(activeTenant.id),
+          logins: Object.fromEntries(result.staff
+            .filter((account: any) => account.authUserId && account.email)
+            .map((account: any) => [String(account.email).trim().toLowerCase(), String(account.authUserId)])),
         });
-        if (!response.ok) return;
-        const result = await response.json();
-        if (!live || !Array.isArray(result.staff)) return;
+        setStaffLoginDirectoryFailed(false);
         setStaffList(previous => {
           // A deleted Auth user is not an HR directory member. Remove only
           // records previously linked to Auth; preserve the owner and any
@@ -372,6 +395,10 @@ export default function DashboardStaff({
           return merged;
         });
       } catch (error) {
+        if (live) {
+          setStaffLoginDirectory(null);
+          setStaffLoginDirectoryFailed(true);
+        }
         console.warn('[staff] Could not refresh registered staff directory:', error);
       }
     };
@@ -603,7 +630,67 @@ export default function DashboardStaff({
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || 'Staff login could not be created.');
+    if (result.status === 'created' && result.user?.id) {
+      const createdEmail = String(result.user.email || staff.email).trim().toLowerCase();
+      setStaffLoginDirectory(previous => previous?.tenantId === String(activeTenant.id)
+        ? { ...previous, logins: { ...previous.logins, [createdEmail]: String(result.user.id) } }
+        : previous);
+    }
     return result;
+  };
+
+  const changeStaffPassword = async (authUserId: string, email: string, password: string) => {
+    if (!isStaffPasswordStrong(password)) throw new Error('Password must be at least 10 characters and include a letter and a number.');
+    const client: any = await getSecureDataBridgeClient();
+    const { data } = await client.auth.getSession();
+    const token = data?.session?.access_token;
+    if (!token) throw new Error('Admin session is required.');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch('/api/staff/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ authUserId, email, password }),
+        signal: controller.signal,
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.status !== 'updated') throw new Error(result.error || 'Staff password could not be changed.');
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw new Error('Password change was not confirmed. Check your connection and try again.');
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const saveProfileCredentials = async () => {
+    if (!selectedStaff || !profileDirectoryReady || !profilePassword || isSavingStaffCredentials || selectedStaff.isOwner) return;
+    setProfilePasswordNotice(null);
+    const currentEmail = selectedStaff.email?.trim().toLowerCase() || '';
+    if (profileAuthUserId && currentEmail !== profileLoginEmail) {
+      setProfilePasswordNotice({ kind: 'error', text: 'The login email changed. Reopen the staff profile before changing the password.' });
+      return;
+    }
+    setIsSavingStaffCredentials(true);
+    try {
+      if (profileAuthUserId) {
+        await changeStaffPassword(profileAuthUserId, profileLoginEmail, profilePassword);
+        setProfilePasswordNotice({ kind: 'success', text: 'Password changed successfully. Staff can sign in with the new password.' });
+      } else {
+        const result = await createStaffCredentials(selectedStaff, profilePassword, profileAccessScope);
+        if (result.status !== 'created' || !result.user?.id) throw new Error('Staff login could not be created.');
+        setProfileLoginEmail(currentEmail);
+        setProfilePasswordNotice({ kind: 'success', text: 'Staff login created. They can sign in now with their email and this password.' });
+      }
+      setProfilePassword('');
+    } catch (error) {
+      setProfilePasswordNotice({ kind: 'error', text: error instanceof Error ? error.message : 'Staff password could not be changed.' });
+    } finally {
+      setIsSavingStaffCredentials(false);
+    }
   };
 
   const saveStaffBranchAccess = async (staff: StaffSettings) => {
@@ -879,6 +966,9 @@ export default function DashboardStaff({
 
   const openStaffProfile = (staff: StaffSettings) => {
     setSelectedStaff(staff);
+    setProfileLoginEmail(staff.email?.trim().toLowerCase() || '');
+    setProfilePassword('');
+    setProfilePasswordNotice(null);
     setProfileBranchId(staff.branchId || activeBranchId || activeBranchContext?.id || '');
     setProfileAccessScope(staffAccessScopes[staff.email?.trim().toLowerCase() || ''] || 'assigned_branches');
     setAllowanceForm({
@@ -1897,7 +1987,10 @@ export default function DashboardStaff({
                 <button
                   type="button"
                   aria-label="Close staff profile"
+                  disabled={isSavingStaffCredentials}
                   onClick={() => {
+                    setProfilePassword('');
+                    setProfilePasswordNotice(null);
                     setSelectedStaff(null);
                   }}
                   className="h-10 w-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center"
@@ -2002,19 +2095,26 @@ export default function DashboardStaff({
                   </label>
                   <button
                     type="button"
-                    disabled={!selectedStaff.email || !profilePassword || isSavingStaffCredentials}
-                    onClick={() => {
-                      setIsSavingStaffCredentials(true);
-                      void createStaffCredentials(selectedStaff, profilePassword, profileAccessScope)
-                        .then(() => { setSuccessMessage('Staff login created. They can sign in now with their email and this password.'); setProfilePassword(''); })
-                        .catch(error => setSuccessMessage(error instanceof Error ? error.message : 'Staff login could not be created.'))
-                        .finally(() => { setIsSavingStaffCredentials(false); setTimeout(() => setSuccessMessage(''), 6000); });
-                    }}
+                    disabled={!profileDirectoryReady || selectedStaff.isOwner || !selectedStaff.email || !profilePassword || isSavingStaffCredentials}
+                    onClick={() => void saveProfileCredentials()}
                     className="mt-3 w-full min-h-[46px] rounded-2xl bg-emerald-700 disabled:bg-slate-300 text-white text-xs font-black inline-flex items-center justify-center gap-2"
                   >
                     <Shield className="w-4 h-4" />
-                    {isSavingStaffCredentials ? 'Creating…' : 'Create / Reset Staff Login'}
+                    {isSavingStaffCredentials
+                      ? (profileAuthUserId ? 'Changing password…' : 'Creating…')
+                      : (profileAuthUserId ? 'Change password' : 'Create staff login')}
                   </button>
+                  {!profileDirectoryReady && (
+                    <p className="mt-2 text-xs text-slate-600" role="status">
+                      {staffLoginDirectoryFailed ? 'Could not verify staff login. Refresh and try again.' : 'Checking staff login…'}
+                    </p>
+                  )}
+                  {profilePasswordNotice && (
+                    <p role={profilePasswordNotice.kind === 'error' ? 'alert' : 'status'}
+                      className={`mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${profilePasswordNotice.kind === 'error' ? 'border-red-200 bg-red-50 text-red-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>
+                      {profilePasswordNotice.text}
+                    </p>
+                  )}
                 </section>
               </div>
 

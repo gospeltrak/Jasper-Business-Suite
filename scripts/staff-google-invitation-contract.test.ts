@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { resetExistingStaffPassword, type StaffPasswordResetActor, type StaffPasswordResetTarget } from '../src/server/staffPasswordReset.ts';
 
 const server = fs.readFileSync('server.ts', 'utf8');
 const login = fs.readFileSync('src/modules/auth/LoginPage.tsx', 'utf8');
@@ -73,5 +74,81 @@ test('a staff member can be granted All Branches access with matching write perm
   assert.match(staff, /const \[availableBranches, setAvailableBranches\]/);
   assert.match(staff, /createStaffCredentials\(newStaff, registerPassword, regAccessScope\)/);
   assert.match(staff, /createStaffCredentials\(selectedStaff, profilePassword, profileAccessScope\)/);
+  assert.match(staff, /changeStaffPassword\(profileAuthUserId, profileLoginEmail, profilePassword\)/);
   assert.match(staff, /const saveStaffBranchAccess = async/);
+});
+
+const tenantA = '10000000-1000-4000-8000-000000000001';
+const tenantB = '10000000-1000-4000-8000-000000000002';
+const actorId = '20000000-2000-4000-8000-000000000001';
+const staffId = '20000000-2000-4000-8000-000000000002';
+const email = 'staff@example.test';
+const actor: StaffPasswordResetActor = { authUser: { id: actorId }, tenantId: tenantA,
+  profile: { tenant_id: tenantA, role: 'Admin', is_active: true } };
+const target: StaffPasswordResetTarget = { id: staffId, tenant_id: tenantA, account_type: 'business_staff', is_active: true, email };
+
+test('existing staff reset updates only the same Auth identity; old password fails in a simulated Auth service', async () => {
+  let current = 'OldPassword123!';
+  const profile = { ...target, role: 'Cashier', branchId: 'branch-one', permissions: { pos: true } };
+  const before = structuredClone(profile);
+  const calls: string[] = [];
+  const dependencies = {
+    async findTarget(tenantId: string, id: string) { assert.equal(tenantId, tenantA); assert.equal(id, staffId); return profile; },
+    async updatePassword(id: string, password: string) { calls.push(id); current = password; },
+  };
+  assert.equal(await resetExistingStaffPassword(actor, staffId, email, 'NewPassword456!', dependencies), 'updated');
+  assert.deepEqual(calls, [staffId]);
+  assert.equal(current === 'OldPassword123!', false);
+  assert.equal(current === 'NewPassword456!', true);
+  assert.deepEqual(profile, before);
+});
+
+test('staff reset denies anonymous, cashier, role substring, inactive actor, other tenant actor and self reset before lookup', async () => {
+  const noCall = { async findTarget() { assert.fail('lookup must not run'); }, async updatePassword() { assert.fail('update must not run'); } };
+  for (const unauthorized of [
+    null,
+    { ...actor, profile: { ...actor.profile, role: 'Cashier' } },
+    { ...actor, profile: { ...actor.profile, role_key: 'Admin Assistant' } },
+    { ...actor, profile: { ...actor.profile, is_active: false } },
+    { ...actor, tenantId: tenantB },
+  ]) assert.equal(await resetExistingStaffPassword(unauthorized, staffId, email, 'NewPassword456!', noCall), 'forbidden');
+  assert.equal(await resetExistingStaffPassword(actor, actorId, email, 'NewPassword456!', noCall), 'forbidden');
+  assert.equal(await resetExistingStaffPassword(actor, staffId, email, 'short', noCall), 'invalid');
+});
+
+test('reset fails closed for another tenant, owner account, disabled staff, wrong email, missing account and mismatched ID', async () => {
+  for (const wrong of [
+    { ...target, tenant_id: tenantB },
+    { ...target, account_type: 'business_user' },
+    { ...target, is_active: false },
+    { ...target, email: 'other@example.test' },
+    { ...target, id: actorId },
+    null,
+  ]) {
+    const dependencies = { async findTarget() { return wrong; }, async updatePassword() { assert.fail('must not change unrelated account'); } };
+    assert.equal(await resetExistingStaffPassword(actor, staffId, email, 'NewPassword456!', dependencies), 'forbidden');
+  }
+});
+
+test('Auth failure is not acknowledged as success and never creates another account', async () => {
+  const dependencies = { async findTarget() { return target; }, async updatePassword() { throw new Error('mock Auth failure'); } };
+  await assert.rejects(resetExistingStaffPassword(actor, staffId, email, 'NewPassword456!', dependencies), /mock Auth failure/);
+});
+
+test('password reset route keeps create-only duplicate protection, scopes target, sends only password and requires Auth confirmation', () => {
+  const create = server.slice(server.indexOf("app.post('/api/staff/create-credentials'"), server.indexOf("app.post('/api/staff/reset-password'"));
+  const reset = server.slice(server.indexOf("app.post('/api/staff/reset-password'"), server.indexOf("// Removing a staff member from the Staff menu's HR list"));
+  assert.match(create, /if \(existing\).*DUPLICATE_ERROR/);
+  assert.match(create, /auth.admin.createUser/);
+  assert.match(reset, /getTenantAdminRequestProfile\(req\)/);
+  assert.match(reset, /\.eq\('id', id\)\.eq\('tenant_id', tenantId\)/);
+  assert.match(reset, /\.eq\('account_type', 'business_staff'\)\.eq\('is_active', true\)/);
+  assert.match(reset, /updateUserById\(id, \{ password \}\)/);
+  assert.match(reset, /data\?\.user\?\.id !== id/);
+  assert.doesNotMatch(reset, /createUser|deleteUser|upsert|syncStaffBranchAccessScope/);
+  assert.match(staff, /fetch\('\/api\/staff\/reset-password'/);
+  assert.match(staff, /result.status !== 'updated'/);
+  assert.match(staff, /profileAuthUserId \? 'Changing password…' : 'Creating…'/);
+  assert.match(staff, /setProfileLoginEmail\(staff.email\?\.trim\(\).toLowerCase\(\)/);
+  assert.match(staff, /currentEmail !== profileLoginEmail/);
 });

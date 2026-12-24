@@ -22,6 +22,7 @@ import { mountNativeOfflineRoutes, readNativeOfflinePilotScope } from './src/ser
 import { assertSafePrismaConnectionUrls, getPrismaClient, isPrismaConfigured } from './src/server/prisma.js';
 import { processWorkspaceNormalizationQueue } from './src/server/workspaceNormalizationWorker.js';
 import { sendTelegramAlert } from './src/server/telegramAlerts.js';
+import { resetExistingStaffPassword } from './src/server/staffPasswordReset.js';
 
 dotenv.config();
 
@@ -4662,6 +4663,39 @@ export async function createApp(options: { serveClient?: boolean } = {}) {
       return res.status(201).json({ status: 'created', user: { id: authUserId, email, name, role } });
     } catch (error) {
       return sendUnexpectedSafeApiError(req, res, error, { fallbackCode: 'SAVE_ERROR', context: 'registration', operation: 'staff_credentials_create' });
+    }
+  });
+
+  // Existing staff passwords are changed in Auth only. Registration remains
+  // create-only, so a duplicate registration cannot silently reset a login.
+  app.post('/api/staff/reset-password', rateLimit({ windowMs: 60_000, max: 20, prefix: 'staff-password-reset' }), async (req, res) => {
+    try {
+      const admin = await getTenantAdminRequestProfile(req);
+      const result = await resetExistingStaffPassword(
+        admin,
+        String(req.body?.authUserId || ''),
+        normalizeEmail(req.body?.email),
+        typeof req.body?.password === 'string' ? req.body.password : '',
+        {
+          findTarget: async (tenantId, id) => {
+            const { data, error } = await adminTable('users')
+              .select('id,tenant_id,account_type,is_active,email')
+              .eq('id', id).eq('tenant_id', tenantId)
+              .eq('account_type', 'business_staff').eq('is_active', true).maybeSingle();
+            if (error) throw error;
+            return data;
+          },
+          updatePassword: async (id, password) => {
+            const { data, error } = await supabaseAdmin.auth.admin.updateUserById(id, { password });
+            if (error || data?.user?.id !== id) throw error || new Error('Staff password change not confirmed.');
+          },
+        },
+      );
+      if (result === 'forbidden') return sendExpectedSafeApiError(req, res, 'AUTH_ERROR', 403, 'registration');
+      if (result === 'invalid') return sendExpectedSafeApiError(req, res, 'VALIDATION_ERROR', 400, 'registration');
+      return res.json({ status: 'updated' });
+    } catch (error) {
+      return sendUnexpectedSafeApiError(req, res, error, { fallbackCode: 'SAVE_ERROR', context: 'registration', operation: 'staff_password_reset' });
     }
   });
 
