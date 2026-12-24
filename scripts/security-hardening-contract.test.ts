@@ -270,7 +270,7 @@ test('Orvix never displays or launches install-PWA prompts for tenant or admin',
 });
 
 test('landing language and login navigation are instant and deterministic', () => {
-  assert.match(landingBundle, /href="#pricing">Pricing<\/a><a href="#login">Login<\/a>/);
+  assert.match(landingBundle, /href="#pricing">Pricing<\/a><a href="#help">Support<\/a><a href="#login">Login<\/a>/);
   assert.match(landingBundle, /syncLanguagePicker\(option\.dataset\.lang\)/);
   assert.match(landingBundle, /syncLanguagePicker\(savedLanguage\)/);
   assert.match(landingBundle, /2 branches included; Can add more/);
