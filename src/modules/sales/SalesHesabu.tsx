@@ -54,7 +54,7 @@ export default function SalesHesabu({ tenantId, branchId, branchLoading }: {
       if (hesabuRange(from, to)) apply(from, to);
     }}>
       <h2 className="mb-3 text-base font-bold">{t('Totals')}</h2>
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
+      <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-end" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
         <label className="min-w-0 text-xs font-semibold">{t('From')}<input className={dateClass} type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
         <label className="min-w-0 text-xs font-semibold">{t('To')}<input className={dateClass} type="date" value={to} onChange={event => setTo(event.target.value)} /></label>
         <button type="button" className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold dark:border-slate-600" onClick={() => {

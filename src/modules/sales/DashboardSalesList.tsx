@@ -5164,7 +5164,7 @@ export default function DashboardSalesList({
                   ) : crossBranchSourcesError ? (
                     <p className="text-xs font-semibold text-rose-600">{crossBranchSourcesError}</p>
                   ) : (
-                    <div className="grid grid-cols-2 items-start gap-2">
+                    <div className="grid items-start gap-2" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
                       <div className="min-w-0">
                         <label className="text-[10px] font-semibold text-slate-500 flex items-end min-h-[2.25em] sm:min-h-0 leading-tight mb-1">Document branding branch</label>
                         <select value={newDocIssuingBranchId} onChange={e => setNewDocIssuingBranchId(e.target.value)}
