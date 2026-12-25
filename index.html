@@ -85,6 +85,29 @@
          branding instead. -->
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/pwa/orvix-v2/apple-touch-icon.png" />
+    <!-- Public landing only: paint emerald immediately and preload its first-view assets.
+         Auth callbacks and tenant/workspace routes do not prefetch landing resources. -->
+    <style>html[data-orvix-public-landing] #root:empty{background:linear-gradient(180deg,#005a3b 0%,#008751 48%,#fafafa 98%);min-height:100vh;min-height:100dvh}</style>
+    <script>
+      (function() {
+        var hosts = ['orvix.africa', 'www.orvix.africa', 'jasper-business-suite.vercel.app'];
+        var query = new URLSearchParams(location.search);
+        var hasAuthCallback = ['code', 'token_hash', 'access_token', 'error', 'error_description'].some(function(key) { return query.has(key); })
+          || query.get('type') === 'recovery'
+          || /(?:access_token|refresh_token|token_hash|type=recovery|error=)/i.test(location.hash);
+        if (location.pathname !== '/' || hosts.indexOf(location.hostname) < 0 || hasAuthCallback) return;
+        document.documentElement.setAttribute('data-orvix-public-landing', '');
+        [
+          ['style', '/orvix-landing/styles.css'],
+          ['image', '/orvix-landing/assets/sky.webp'],
+          ['image', '/orvix-landing/preview/pos-selected.webp']
+        ].forEach(function(asset) {
+          var link = document.createElement('link');
+          link.rel = 'preload'; link.as = asset[0]; link.href = asset[1];
+          document.head.appendChild(link);
+        });
+      })();
+    </script>
     <!-- Google Identity Services client for real Google login -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     

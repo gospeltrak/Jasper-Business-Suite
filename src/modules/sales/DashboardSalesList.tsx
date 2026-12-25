@@ -5164,12 +5164,12 @@ export default function DashboardSalesList({
                   ) : crossBranchSourcesError ? (
                     <p className="text-xs font-semibold text-rose-600">{crossBranchSourcesError}</p>
                   ) : (
-                    <div className="grid sm:grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-[10px] font-bold text-slate-500 block mb-1">Document branding branch</label>
+                    <div className="grid grid-cols-2 items-start gap-2">
+                      <div className="min-w-0">
+                        <label className="text-[10px] font-semibold text-slate-500 flex items-end min-h-[2.25em] sm:min-h-0 leading-tight mb-1">Document branding branch</label>
                         <select value={newDocIssuingBranchId} onChange={e => setNewDocIssuingBranchId(e.target.value)}
                           disabled={editingDocumentIsCrossBranch}
-                          className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-100 disabled:opacity-60">
+                          className="block w-full min-w-0 bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-lg px-2 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 disabled:opacity-60">
                           {(crossBranchSources?.branches || []).map(branch => (
                             <option translate="no" key={branch.id} value={branch.id}>{branch.businessName || branch.branchName}</option>
                           ))}
@@ -5178,15 +5178,15 @@ export default function DashboardSalesList({
                           <p className="text-[10px] text-slate-400 mt-1">The branding branch cannot be changed after creation.</p>
                         )}
                       </div>
-                      <div>
-                        <label className="text-[10px] font-bold text-slate-500 block mb-1">Product source branch</label>
+                      <div className="min-w-0">
+                        <label className="text-[10px] font-semibold text-slate-500 flex items-end min-h-[2.25em] sm:min-h-0 leading-tight mb-1">Product source branch</label>
                         <select value={docWizardSourceBranchId}
                           onChange={e => {
                             setDocWizardSourceBranchId(e.target.value);
                             setDocWizardSelectedProductId('');
                             setDocWizardProductSearchQuery('');
                           }}
-                          className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                          className="block w-full min-w-0 bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-lg px-2 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100">
                           {(crossBranchSources?.branches || []).map(branch => (
                             <option translate="no" key={branch.id} value={branch.id}>{branch.branchName}</option>
                           ))}

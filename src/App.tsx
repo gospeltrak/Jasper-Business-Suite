@@ -14,7 +14,11 @@ import { preloadBranchWorkspace } from './modules/branches/BranchContext';
 
 // Route-level code splitting keeps the large business workspaces out of the
 // login bundle. No feature is removed; it is downloaded only when opened.
-const LandingPage = lazyWithReload('LandingPage', () => import('./modules/landing/LandingPage'));
+const loadLandingPage = () => import('./modules/landing/LandingPage');
+const LandingPage = lazyWithReload('LandingPage', loadLandingPage);
+if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-orvix-public-landing')) {
+  void loadLandingPage().catch(() => undefined);
+}
 const LoginPage = lazyWithReload('LoginPage', () => import('./modules/auth/LoginPage'));
 const Dashboard = lazyWithReload('Dashboard', () => import('./components/Dashboard'));
 const AffiliatePortal = lazyWithReload('AffiliatePortal', () => import('./modules/affiliate/components/AffiliatePortal'));
@@ -716,7 +720,12 @@ export default function App() {
     }
   };
 
-  const staticWorkspaceLoader = () => <div role="status" aria-label="Loading Orvix" className="flex min-h-[100dvh] items-center justify-center bg-white"><img src="/icon-512.png" alt="" className="h-[76px] w-[76px] object-contain" /></div>;
+  const publicLandingLoading = currentPath === '/' && !isRecoveringPassword
+    && !hasPendingSupabaseAuthCallback()
+    && ['orvix.africa', 'www.orvix.africa', JASPER_PUBLIC_LANDING_HOST].includes(window.location.hostname);
+  const staticWorkspaceLoader = () => publicLandingLoading
+    ? <div role="status" aria-label="Loading Orvix website" className="min-h-[100dvh]" style={{ background: 'linear-gradient(180deg,#005a3b 0%,#008751 48%,#fafafa 98%)' }} />
+    : <div role="status" aria-label="Loading Orvix" className="flex min-h-[100dvh] items-center justify-center bg-white"><img src="/icon-512.png" alt="" className="h-[76px] w-[76px] object-contain" /></div>;
 
   // Dynamic Component switcher based on pathname
   const renderRoute = () => {

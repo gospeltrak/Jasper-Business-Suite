@@ -79,7 +79,7 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
   }, [lang]);
 
   return (
-    <main className="relative min-h-[100dvh] bg-white" aria-label="Orvix website">
+    <main className="relative min-h-[100dvh]" style={{ background: 'linear-gradient(180deg,#005a3b 0%,#008751 48%,#fafafa 98%)' }} aria-label="Orvix website">
       <iframe
         ref={frameRef}
         src={LANDING_DOCUMENT}
@@ -91,7 +91,7 @@ export default function LandingPage({ onNavigate }: LandingPageProps) {
             language: lang,
           }, window.location.origin);
         }}
-        className="block min-h-[100dvh] w-full border-0 bg-white"
+        className="block min-h-[100dvh] w-full border-0 bg-transparent"
         style={{ height: '100dvh' }}
       />
     </main>
