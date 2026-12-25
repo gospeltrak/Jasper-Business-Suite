@@ -696,8 +696,26 @@ export default function DashboardPurchases({
     setHistoryDateFilter('all');
   };
 
-  // Filter and sort the purchases list
-  const filteredAndSortedPurchases = purchases
+  // One period selection drives the summary and history; the input is already
+  // scoped to the active tenant and branch by Dashboard.
+  const periodNow = new Date();
+  const periodStart = new Date(periodNow.getFullYear(), periodNow.getMonth(), periodNow.getDate());
+  const periodEnd = new Date(periodStart);
+  periodEnd.setDate(periodEnd.getDate() + 1);
+  if (historyDateFilter === '7d') periodStart.setDate(periodStart.getDate() - 6);
+  if (historyDateFilter === '30d') periodStart.setDate(periodStart.getDate() - 29);
+  if (historyDateFilter === 'this_month') periodStart.setDate(1);
+  const periodPurchases = historyDateFilter === 'all' ? purchases : purchases.filter(pc => {
+    const time = new Date(pc.timestamp).getTime();
+    return Number.isFinite(time) && time >= periodStart.getTime() && time < periodEnd.getTime();
+  });
+  const periodTotal = periodPurchases.reduce((sum, pc) => sum + pc.totalAmount, 0);
+  const periodDelivered = periodPurchases.filter(pc => pc.deliveryStatus === 'Full order delivered').length;
+  const periodPending = periodPurchases.filter(pc => pc.deliveryStatus === 'Pending').length;
+  const periodUnpaid = periodPurchases.filter(pc => pc.totalAmount - pc.amountPaid > 0).length;
+
+  // The remaining history filters narrow the list, not the period summary.
+  const filteredAndSortedPurchases = periodPurchases
     .filter(pc => {
       const searchLower = historySearch.toLowerCase();
       const matchesSearch = 
@@ -710,26 +728,7 @@ export default function DashboardPurchases({
         historyPaymentStatus === 'all' ||
         (historyPaymentStatus === 'paid' && pc.amountDue <= 0) ||
         (historyPaymentStatus === 'due' && pc.amountDue > 0);
-      const matchesDate = (() => {
-        if (historyDateFilter === 'all') return true;
-        const purchaseDate = new Date(pc.timestamp);
-        if (Number.isNaN(purchaseDate.getTime())) return true;
-        const now = new Date();
-        if (historyDateFilter === 'today') {
-          return purchaseDate.toDateString() === now.toDateString();
-        }
-        if (historyDateFilter === '7d') {
-          return now.getTime() - purchaseDate.getTime() <= 7 * 24 * 60 * 60 * 1000;
-        }
-        if (historyDateFilter === '30d') {
-          return now.getTime() - purchaseDate.getTime() <= 30 * 24 * 60 * 60 * 1000;
-        }
-        if (historyDateFilter === 'this_month') {
-          return purchaseDate.getFullYear() === now.getFullYear() && purchaseDate.getMonth() === now.getMonth();
-        }
-        return true;
-      })();
-      return matchesSearch && matchesDestination && matchesDelivery && matchesPayment && matchesDate;
+      return matchesSearch && matchesDestination && matchesDelivery && matchesPayment;
     })
     .sort((a, b) => {
       if (historySortBy === 'date-desc') return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
@@ -1061,30 +1060,41 @@ export default function DashboardPurchases({
         <div className="rounded-3xl overflow-hidden relative"
           style={{background: 'linear-gradient(135deg, #059669 0%, #047857 60%, #065f46 100%)'}}>
           <div className="absolute top-0 right-0 w-32 h-32 rounded-full opacity-10 -translate-y-6 translate-x-6" style={{background: 'white'}} />
-          <div className="relative px-5 pt-5 pb-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-emerald-200 text-[11px] font-semibold uppercase tracking-widest mb-1">Purchase Orders</p>
-                <p className="text-white font-black text-2xl leading-none">{purchases.length}</p>
-                <p className="text-emerald-300 text-[11px] mt-1">total records</p>
+          <div className="relative px-4 pt-3 pb-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-emerald-200 text-[11px] font-semibold uppercase tracking-wide mb-1">Purchases</p>
+                <p className="text-white font-black text-[22px] leading-tight break-words tabular-nums">{currency}{Math.round(periodTotal).toLocaleString()}</p>
+                <p className="text-emerald-200 text-[11px] mt-0.5">{periodPurchases.length} <span>orders</span></p>
               </div>
-              <div className="w-12 h-12 rounded-2xl flex items-center justify-center" style={{background: 'rgba(255,255,255,0.15)'}}>
-                <Truck className="w-6 h-6 text-white" />
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{background: 'rgba(255,255,255,0.15)'}}>
+                <Truck className="w-5 h-5 text-white" />
               </div>
             </div>
-            <div className="mobile-tablet-kpi-grid gap-2 mt-4">
-              <div className="rounded-xl px-3 py-2" style={{background: 'rgba(255,255,255,0.12)'}}>
-                <p className="text-emerald-300 text-[9px] font-bold uppercase tracking-wider">Delivered</p>
-                <p className="text-white font-black text-[13px] mt-0.5">{purchases.filter(p => p.deliveryStatus === 'Full order delivered').length}</p>
-              </div>
-              <div className="rounded-xl px-3 py-2" style={{background: 'rgba(255,255,255,0.12)'}}>
-                <p className="text-emerald-300 text-[9px] font-bold uppercase tracking-wider">Pending</p>
-                <p className="text-white font-black text-[13px] mt-0.5">{purchases.filter(p => p.deliveryStatus === 'Pending').length}</p>
-              </div>
-              <div className="rounded-xl px-3 py-2" style={{background: 'rgba(255,255,255,0.12)'}}>
-                <p className="text-emerald-300 text-[9px] font-bold uppercase tracking-wider">Unpaid</p>
-                <p className="text-white font-black text-[13px] mt-0.5">{purchases.filter(p => p.totalAmount - p.amountPaid > 0).length}</p>
-              </div>
+            <div className="relative mt-2">
+              <Calendar className="w-3.5 h-3.5 text-emerald-100 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select aria-label="Date Range" value={historyDateFilter} onChange={e => setHistoryDateFilter(e.target.value as typeof historyDateFilter)}
+                className="appearance-none w-full rounded-lg border border-white/20 text-white text-xs pl-8 pr-8 py-2 font-semibold outline-none focus:ring-2 focus:ring-white/60 cursor-pointer"
+                style={{background: 'rgba(255,255,255,0.12)'}}>
+                <option className="text-slate-900 bg-white" value="all">All Time</option>
+                <option className="text-slate-900 bg-white" value="today">Today</option>
+                <option className="text-slate-900 bg-white" value="7d">Last 7 Days</option>
+                <option className="text-slate-900 bg-white" value="30d">Last 30 Days</option>
+                <option className="text-slate-900 bg-white" value="this_month">This Month</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-emerald-100 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+            <div className="grid gap-1.5 mt-2" style={{gridTemplateColumns: 'repeat(3, minmax(0, 1fr))'}}>
+              {[
+                {label: 'Delivered', count: periodDelivered},
+                {label: 'Pending', count: periodPending},
+                {label: 'Unpaid', count: periodUnpaid},
+              ].map(({label, count}) => (
+                <div key={label} className="min-w-0 rounded-lg px-2 py-1.5" style={{background: 'rgba(255,255,255,0.12)'}}>
+                  <p className="text-emerald-200 text-[10px] font-semibold leading-tight break-words">{label}</p>
+                  <p className="text-white font-extrabold text-[13px] leading-tight mt-0.5 tabular-nums">{count}</p>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -1128,7 +1138,7 @@ export default function DashboardPurchases({
               {activeTenant.businessType === 'pharmacy' ? 'Pharmaceutical Procurement' : 'Purchase Orders'}
             </h1>
             <p className="text-sm text-slate-400 mt-0.5">
-              {purchases.length} order{purchases.length !== 1 ? 's' : ''} · Supply Chain Management
+              {periodPurchases.length} order{periodPurchases.length !== 1 ? 's' : ''} · Supply Chain Management
             </p>
           </div>
           <button
@@ -1146,29 +1156,29 @@ export default function DashboardPurchases({
           {[
             {
               label: 'Total Purchased',
-              value: `${currency}${Math.round(purchases.reduce((s,p) => s + p.totalAmount, 0)).toLocaleString()}`,
-              sub: `${purchases.length} orders`,
+              value: `${currency}${Math.round(periodTotal).toLocaleString()}`,
+              sub: `${periodPurchases.length} orders`,
               icon: <Package className="w-4 h-4" />,
               color: '#059669', iconBg: '#dcfce7', accent: '#059669',
             },
             {
               label: 'Amount Paid',
-              value: `${currency}${Math.round(purchases.reduce((s,p) => s + p.amountPaid, 0)).toLocaleString()}`,
-              sub: `${purchases.filter(p => p.totalAmount - p.amountPaid <= 0).length} fully paid`,
+              value: `${currency}${Math.round(periodPurchases.reduce((s,p) => s + p.amountPaid, 0)).toLocaleString()}`,
+              sub: `${periodPurchases.filter(p => p.totalAmount - p.amountPaid <= 0).length} fully paid`,
               icon: <CheckCircle className="w-4 h-4" />,
               color: '#2563eb', iconBg: '#dbeafe', accent: '#2563eb',
             },
             {
               label: 'Outstanding Due',
-              value: `${currency}${Math.round(purchases.reduce((s,p) => s + Math.max(0, p.totalAmount - p.amountPaid), 0)).toLocaleString()}`,
-              sub: `${purchases.filter(p => p.totalAmount - p.amountPaid > 0).length} unpaid`,
+              value: `${currency}${Math.round(periodPurchases.reduce((s,p) => s + Math.max(0, p.totalAmount - p.amountPaid), 0)).toLocaleString()}`,
+              sub: `${periodUnpaid} unpaid`,
               icon: <AlertCircle className="w-4 h-4" />,
               color: '#d97706', iconBg: '#fef3c7', accent: '#d97706',
             },
             {
               label: 'Pending Delivery',
-              value: `${purchases.filter(p => p.deliveryStatus !== 'Full order delivered').length}`,
-              sub: `${purchases.filter(p => p.deliveryStatus === 'Full order delivered').length} delivered`,
+              value: `${periodPurchases.filter(p => p.deliveryStatus !== 'Full order delivered').length}`,
+              sub: `${periodDelivered} delivered`,
               icon: <Truck className="w-4 h-4" />,
               color: '#7c3aed', iconBg: '#ede9fe', accent: '#7c3aed',
             },
@@ -1206,7 +1216,7 @@ export default function DashboardPurchases({
               <span>Purchase History</span>
               <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full ml-1"
                 style={{background: activeSubTab === 'history' ? 'rgba(255,255,255,0.2)' : '#f1f5f9', color: activeSubTab === 'history' ? '#fff' : '#64748b'}}>
-                {purchases.length}
+                {periodPurchases.length}
               </span>
             </button>
             <button onClick={() => setActiveSubTab('till')}
@@ -1286,8 +1296,8 @@ export default function DashboardPurchases({
                 </div>
               </div>
 
-              {/* Mobile & tablet: search on its own full-width row, then all
-                  four filters sharing one row via compact, truncating
+              {/* Mobile & tablet: search on its own full-width row, then the
+                  three non-date filters sharing one row via compact, truncating
                   ModernSelect pills (same portal-based sheet used by the
                   Branch Switcher) so long option text never breaks the row. */}
               <div className="flex flex-col gap-2 xl:hidden">
@@ -1330,19 +1340,6 @@ export default function DashboardPurchases({
                       { value: 'amount-desc', label: 'Highest Amount' },
                       { value: 'amount-asc', label: 'Lowest Amount' },
                       { value: 'supplier-asc', label: 'Supplier A-Z' },
-                    ]}
-                    buttonClassName="!min-h-[38px] !px-2 !text-[10.5px] !bg-slate-50"
-                  />
-                  <ModernSelect
-                    title="Date Range"
-                    value={historyDateFilter}
-                    onChange={value => setHistoryDateFilter(value as any)}
-                    options={[
-                      { value: 'all', label: 'All Time' },
-                      { value: 'today', label: 'Today' },
-                      { value: '7d', label: 'Last 7 Days' },
-                      { value: '30d', label: 'Last 30 Days' },
-                      { value: 'this_month', label: 'This Month' },
                     ]}
                     buttonClassName="!min-h-[38px] !px-2 !text-[10.5px] !bg-slate-50"
                   />
