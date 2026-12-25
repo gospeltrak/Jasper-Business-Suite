@@ -69,7 +69,11 @@
 [hidden]{display:none!important}figure{margin:0}
 .hero,.download{position:relative;isolation:isolate;background:none}
 .hero::before,.download::before{content:"";position:absolute;inset:0;background:url(assets/sky.webp) center top/cover no-repeat;filter:hue-rotate(-55deg) saturate(.86);z-index:-2}
-.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#00553588 0%,#00875110 35%,#fafafa 98%);z-index:-1}
+/* Hero only: softer emerald with a lightweight, gentle cloud drift. */
+.hero::before{filter:hue-rotate(-48deg) saturate(.48) brightness(.94);transform:scale(1.07)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#005a3bd9 0%,#00875175 38%,#00875128 58%,#fafafa 98%);z-index:-1}
+@keyframes orvix-cloud-drift{0%{transform:translate3d(-1.5%,-.4%,0) scale(1.07)}100%{transform:translate3d(1.5%,.4%,0) scale(1.07)}}
+@media(prefers-reduced-motion:no-preference){.hero::before{animation:orvix-cloud-drift 30s ease-in-out infinite alternate}}
 .download::after{content:"";position:absolute;inset:0;background:#00583277;z-index:-1}
 .nav{gap:20px}.logo{flex:none;display:block;line-height:0}.logo img{width:38px;height:38px;object-fit:contain}
 .nav nav{color:#fff;font-weight:650;gap:20px}
