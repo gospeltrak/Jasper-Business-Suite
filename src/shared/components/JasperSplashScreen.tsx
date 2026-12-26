@@ -5,6 +5,7 @@ interface JasperSplashScreenProps {
   duration?: number;
   onFinish?: () => void;
   showTagline?: boolean;
+  landingIcon?: boolean;
 }
 
 export default function JasperSplashScreen({
@@ -12,6 +13,7 @@ export default function JasperSplashScreen({
   duration = 1200,
   onFinish,
   showTagline = false,
+  landingIcon = false,
 }: JasperSplashScreenProps) {
   const [visible, setVisible] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -71,6 +73,10 @@ export default function JasperSplashScreen({
         @keyframes jasper-logo-reveal {
           0% { opacity: 0; transform: translateY(14px) scale(.9); filter: blur(6px); }
           100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+        }
+        @keyframes jasper-tagline-reveal {
+          from { opacity: 0; transform: translateY(5px); }
+          to { opacity: 1; transform: translateY(0); }
         }
         @keyframes jasper-line {
           0% { transform: scaleX(0); opacity: 0; }
@@ -176,6 +182,13 @@ export default function JasperSplashScreen({
             className="jasper-splash-motion max-h-28 w-auto max-w-[min(70vw,18rem)] object-contain"
             style={{ animation: 'jasper-logo-reveal 700ms cubic-bezier(.22,1,.36,1) both' }}
           />
+        ) : landingIcon ? (
+          <img
+            src="/orvix-landing/assets/orvix-mark-dark.svg"
+            alt="ORVIX"
+            className="jasper-splash-motion h-[clamp(64px,14vw,104px)] w-auto object-contain"
+            style={{ animation: 'jasper-logo-reveal 700ms cubic-bezier(.22,1,.36,1) both' }}
+          />
         ) : (
           <div
             className="jasper-splash-motion bg-gradient-to-br from-emerald-950 via-emerald-600 to-green-400 bg-clip-text text-[clamp(3.25rem,13vw,7rem)] font-black leading-none text-transparent"
@@ -189,8 +202,11 @@ export default function JasperSplashScreen({
         )}
 
         {!logoSrc && showTagline && (
-          <p className="jasper-splash-motion mt-4 text-[10px] font-bold uppercase tracking-[0.34em] text-slate-500 sm:text-xs">
-            African Merchant OS
+          <p
+            className="jasper-splash-motion mt-4 text-[10px] font-bold uppercase tracking-[0.34em] text-slate-500 sm:text-xs"
+            style={landingIcon ? { animation: 'jasper-tagline-reveal 340ms ease-out 300ms both' } : undefined}
+          >
+            {landingIcon ? 'African Made' : 'African Merchant OS'}
           </p>
         )}
 

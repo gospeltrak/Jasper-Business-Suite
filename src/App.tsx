@@ -1026,6 +1026,10 @@ export default function App() {
           logoSrc={splashRequest.mode === 'tenant' ? splashRequest.logoSrc : undefined}
           duration={splashRequest.mode === 'tenant' ? 2000 : 1200}
           showTagline={splashRequest.showTagline}
+          landingIcon={splashRequest.mode === 'generic' && !splashRequest.pendingPath && !user
+            && (publicLandingLoading || (currentPath === '/' && !isRecoveringPassword
+              && !hasPendingSupabaseAuthCallback()
+              && /^jasper-business-suite-[a-z0-9-]+\.vercel\.app$/.test(window.location.hostname)))}
           onFinish={() => {
             const pendingPath = splashRequest.pendingPath;
             setSplashRequest(null);
