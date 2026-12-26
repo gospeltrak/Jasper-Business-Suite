@@ -6,4 +6,4 @@ Disallow: /tools
 Disallow: /affiliate
 Disallow: /partner
 
-Sitemap: https://www.orvix.africa/sitemap.xml
+Sitemap: https://orvix.africa/sitemap.xml
