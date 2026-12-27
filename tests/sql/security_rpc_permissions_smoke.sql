@@ -26,3 +26,6 @@ BEGIN
  END IF;
  RAISE NOTICE 'Security RPC permissions smoke test passed';
 END $$;
+
+-- Continue with the isolated profile-write security fixture.
+\ir affiliate_profile_write_guard_smoke.sql
