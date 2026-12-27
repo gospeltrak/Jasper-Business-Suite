@@ -1,3 +1,4 @@
+SET LOCAL lock_timeout = '5s';
 -- Draft migration for isolated review. Do not apply to production before approval.
 -- Restricts browser writes while preserving trusted registration, ledger and admin flows.
 -- No data rewriting, no new dependencies, no new network calls.

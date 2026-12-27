@@ -59,7 +59,7 @@ create policy partner_self on public.affiliate_partners for all to authenticated
  with check (user_id=auth.uid() or private.is_platform_admin());
 -- Use the original production promo trigger, not a reimplementation.
 \ir ../../supabase/migrations/20261109170000_affiliate_promo_change_once.sql
-\ir ../../supabase/affiliate_profile_write_guard.draft.sql
+\ir ../../supabase/migrations/20261227185556_affiliate_profile_write_guard.sql
 
 insert into public.affiliates(id,user_id,display_name,promo_code,referral_code,referral_slug,status,parent_super_agent_id)
  values ('00000000-0000-0000-0000-000000000011','00000000-0000-0000-0000-000000000001','Affiliate A','FIRST','FIRST','first','active','partner1'),

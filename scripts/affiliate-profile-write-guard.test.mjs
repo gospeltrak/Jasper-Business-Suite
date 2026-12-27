@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const sql = readFileSync(new URL('../supabase/affiliate_profile_write_guard.draft.sql', import.meta.url), 'utf8');
+const sql = readFileSync(new URL('../supabase/migrations/20261227185556_affiliate_profile_write_guard.sql', import.meta.url), 'utf8');
 const smoke = readFileSync(new URL('../tests/sql/affiliate_profile_write_guard_smoke.sql', import.meta.url), 'utf8');
 test('profile guard uses caller role, MFA admin predicate and own identity', () => {
   assert.match(sql,/security invoker/i);
