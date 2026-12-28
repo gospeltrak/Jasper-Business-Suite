@@ -4963,6 +4963,63 @@ export async function createApp(options: { serveClient?: boolean } = {}) {
     }
   });
 
+  // One on-demand, aggregate-only security evidence check for the platform admin.
+  // No customer rows, secrets, scanner claims, mutations or recurring polling.
+  app.get('/api/super-admin/security/summary', async (req, res) => {
+    try {
+      await requirePlatformAdmin(req);
+      res.setHeader('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
+      res.setHeader('Vary', 'Authorization');
+      const mfaVerified = readVerifiedTokenAal(getBearerToken(req)) === 'aal2';
+      const checkedAt = new Date().toISOString();
+      if (!isPrismaConfigured()) return res.json({ checkedAt, mfaVerified, database: null });
+      try {
+        const [database] = await getPrismaClient().$queryRaw<Array<{
+          publicTables: number; rlsEnabled: number; affiliateGuards: number;
+          promoRpcBlocked: boolean | null; authenticatedDefinerRpcs: number;
+          anonymousDefinerRpcs: number; activeSessions: number; recentAuditEvents: number;
+        }>>`
+          SELECT
+            (SELECT count(*)::int FROM pg_catalog.pg_class c
+              JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname='public' AND c.relkind IN ('r','p')) AS "publicTables",
+            (SELECT count(*)::int FROM pg_catalog.pg_class c
+              JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relrowsecurity) AS "rlsEnabled",
+            (SELECT count(*)::int FROM pg_catalog.pg_trigger t
+              JOIN pg_catalog.pg_class c ON c.oid=t.tgrelid
+              JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname='public' AND t.tgenabled IN ('O','A') AND
+                ((c.relname='affiliates' AND t.tgname='a00_affiliate_profile_write_guard') OR
+                 (c.relname='affiliate_partners' AND t.tgname='a00_partner_profile_write_guard'))) AS "affiliateGuards",
+            (SELECT NOT pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE')
+               AND NOT pg_catalog.has_function_privilege('authenticated', p.oid, 'EXECUTE')
+              FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+              WHERE n.nspname='public' AND p.proname='enforce_affiliate_promo_change_once'
+                AND p.pronargs=0) AS "promoRpcBlocked",
+            (SELECT count(*)::int FROM pg_catalog.pg_proc p
+              JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+              WHERE n.nspname='public' AND p.prosecdef
+                AND pg_catalog.has_function_privilege('authenticated',p.oid,'EXECUTE')) AS "authenticatedDefinerRpcs",
+            (SELECT count(*)::int FROM pg_catalog.pg_proc p
+              JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+              WHERE n.nspname='public' AND p.prosecdef
+                AND pg_catalog.has_function_privilege('anon',p.oid,'EXECUTE')) AS "anonymousDefinerRpcs",
+            (SELECT count(*)::int FROM public.user_sessions
+              WHERE is_active=true AND logout_at IS NULL AND last_activity_at >= now() - interval '7 minutes') AS "activeSessions",
+            (SELECT count(*)::int FROM public.super_admin_audit_logs
+              WHERE created_at >= now() - interval '7 days') AS "recentAuditEvents"
+        `;
+        return res.json({ checkedAt, mfaVerified, database: database || null });
+      } catch {
+        // A missing/unavailable data source is not a clean security assessment.
+        return res.json({ checkedAt, mfaVerified, database: null });
+      }
+    } catch (error: any) {
+      return platformAdminError(res, error);
+    }
+  });
+
   app.get('/api/super-admin/security/events', async (req, res) => {
     try {
       await requirePlatformAdmin(req);

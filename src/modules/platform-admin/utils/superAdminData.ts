@@ -287,14 +287,45 @@ export interface BlockedIp {
   unblocked_at: string | null;
 }
 
+export interface SecurityEvidenceSummary {
+  checkedAt: string;
+  mfaVerified: boolean;
+  database: {
+    publicTables: number;
+    rlsEnabled: number;
+    affiliateGuards: number;
+    promoRpcBlocked: boolean | null;
+    authenticatedDefinerRpcs: number;
+    anonymousDefinerRpcs: number;
+    activeSessions: number;
+    recentAuditEvents: number;
+  } | null;
+}
+
+export async function loadSecurityEvidence(): Promise<SecurityEvidenceSummary> {
+  const response = await apiRequest('/api/super-admin/security/summary');
+  if (!response || typeof response.checkedAt !== 'string' || typeof response.mfaVerified !== 'boolean') {
+    throw new Error('Security evidence unavailable.');
+  }
+  const data = response.database;
+  const numericFields = ['publicTables', 'rlsEnabled', 'affiliateGuards', 'authenticatedDefinerRpcs',
+    'anonymousDefinerRpcs', 'activeSessions', 'recentAuditEvents'] as const;
+  const valid = data && numericFields.every(key => Number.isSafeInteger(data[key]) && data[key] >= 0)
+    && data.rlsEnabled <= data.publicTables
+    && (typeof data.promoRpcBlocked === 'boolean' || data.promoRpcBlocked === null);
+  return { checkedAt: response.checkedAt, mfaVerified: response.mfaVerified, database: valid ? data : null };
+}
+
 export async function loadSecurityEvents(): Promise<SecurityThreatEvent[]> {
   const response = await apiRequest('/api/super-admin/security/events');
-  return Array.isArray(response?.events) ? response.events : [];
+  if (!Array.isArray(response?.events)) throw new Error('Security events unavailable.');
+  return response.events;
 }
 
 export async function loadIpBlocklist(): Promise<BlockedIp[]> {
   const response = await apiRequest('/api/super-admin/security/blocklist');
-  return Array.isArray(response?.blocked) ? response.blocked : [];
+  if (!Array.isArray(response?.blocked)) throw new Error('IP blocklist unavailable.');
+  return response.blocked;
 }
 
 export async function blockIpAddress(ip: string, reason: string) {

@@ -1135,7 +1135,7 @@ export default function SuperSaaSAdminView({
 
         {/* ======================= TAB: SECURITY ACTIVITY ======================= */}
         {activeTab === 'security' && (
-          <SecurityActivityView />
+          <SecurityActivityView onNavigate={tab => (externalSetActiveTab ? externalSetActiveTab(tab) : setInternalActiveTab(tab))} />
         )}
 
         {/* ======================= TAB 5: AD EXCHANGE SSP ======================= */}

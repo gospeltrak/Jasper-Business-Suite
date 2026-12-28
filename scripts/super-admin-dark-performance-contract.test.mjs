@@ -92,3 +92,45 @@ test('Mobile Admin and Agent avoid double bottom-nav spacer and clipped referral
   assert.match(network, /sm:hidden/);
   assert.match(network, /hidden overflow-x-auto sm:block/);
 });
+
+// Security Center evidence contract — tested in the existing Super Admin build gate.
+const ui = read('src/modules/platform-admin/components/SecurityActivityView.tsx');
+const host = read('src/modules/platform-admin/components/SuperSaaSAdminView.tsx');
+const data = read('src/modules/platform-admin/utils/superAdminData.ts');
+const route = server.slice(server.indexOf("app.get('/api/super-admin/security/summary'"), server.indexOf("app.get('/api/super-admin/security/events'"));
+test('13 security evidence categories and single open accordion', () => {
+  const ids = [...ui.matchAll(/\{ id: '([a-z]+)', title:/g)].map(m => m[1]);
+  assert.deepEqual(ids, ['authentication','database','rls','api','network','sessions','storage','application','payments','admin','data','threats','ip']);
+  assert.match(ui, /previous === id \? null : id/);
+  assert.match(ui, /aria-expanded=\{selected === id\}/);
+  assert.match(ui, /Overall security is not verified/);
+  assert.match(ui, /No independent edge firewall or DDoS telemetry is connected/);
+  assert.match(ui, /RLS enables policy enforcement; the counts alone do not prove/);
+  assert.match(host, /activeTab === 'security'[\s\S]*?<SecurityActivityView onNavigate=/);
+});
+test('aggregate summary is admin-authenticated, no-store and read-only', () => {
+  assert.match(route, /await requirePlatformAdmin\(req\)/);
+  assert.ok(route.indexOf('await requirePlatformAdmin') < route.indexOf('$queryRaw'));
+  assert.match(route, /private, no-store/);
+  assert.match(route, /readVerifiedTokenAal/);
+  assert.match(route, /SELECT count\(\*\)::int/);
+  for (const metric of ['publicTables','rlsEnabled','affiliateGuards','promoRpcBlocked','authenticatedDefinerRpcs','anonymousDefinerRpcs','activeSessions','recentAuditEvents']) assert.ok(route.includes(metric),metric);
+  assert.doesNotMatch(route, /\b(?:INSERT INTO|UPDATE public\.|DELETE FROM|CREATE TABLE|ALTER TABLE|DROP TABLE)\b/i);
+  assert.match(route, /database: null/);
+});
+test('malformed or failed evidence is not treated as a verified zero', () => {
+  assert.match(data, /Number\.isSafeInteger\(data\[key\]\)/);
+  assert.match(data, /database: valid \? data : null/);
+  assert.match(data, /Security events unavailable/);
+  assert.match(data, /IP blocklist unavailable/);
+  assert.match(ui, /setSummary\(null\)/);
+  assert.match(ui, /An empty log does not establish the absence of threats/);
+});
+test('no polling, evidence activity is opened on demand, existing controls retained', () => {
+  assert.doesNotMatch(ui,/setInterval\(/);
+  assert.match(ui, /\(id === 'ip' \|\| id === 'threats'\) && !activityRequested\.current/);
+  assert.match(ui, /void refreshSummary\(\)/);
+  assert.match(ui, /await blockIpAddress/);
+  assert.match(ui, /await unblockIpAddress/);
+  assert.match(ui, /await loadIpGeo\(ip\)/);
+});
