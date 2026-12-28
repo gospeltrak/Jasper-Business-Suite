@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { useTranslation } from '../contexts/LanguageContext';
-import { findBarcodeProduct, getBarcodeScanBox } from '../utils/barcodeScan';
+import { createCameraBarcodePresentationGate, findBarcodeProduct, getBarcodeScanBox } from '../utils/barcodeScan';
 
 type CameraErrorCode = 'permission' | 'not-found' | 'in-use' | 'generic';
 
@@ -54,7 +54,6 @@ export default function DashboardBarcodeScanner({
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scannerContainerRef = useRef<HTMLDivElement>(null);
-  const lastScanRef = useRef<{ value: string; at: number }>({ value: '', at: 0 });
   const scanHandlersRef = useRef({ products, onScanSuccess });
   scanHandlersRef.current = { products, onScanSuccess };
   const feedbackTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
@@ -162,6 +161,7 @@ export default function DashboardBarcodeScanner({
       }
       const html5QrCode = new Html5Qrcode("reader");
       scannerRef.current = html5QrCode;
+      const presentation = createCameraBarcodePresentationGate();
 
       const config = {
         fps: 10,
@@ -175,16 +175,14 @@ export default function DashboardBarcodeScanner({
         { facingMode: "environment" },
         config,
         (decodedText) => {
-          if (closedRef.current) return;
-          const now = Date.now();
-          // Debounce: Same barcode must wait 1.8s to be scanned again
-          if (lastScanRef.current.value !== decodedText || now - lastScanRef.current.at > 1800) {
-            lastScanRef.current = { value: decodedText, at: now };
-            handleItemBarcodeTrigger(decodedText);
-          }
+          if (closedRef.current || scannerRef.current !== html5QrCode) return;
+          // Keep the camera open, but accept one item per presentation.
+          // Holding a barcode in view must never keep incrementing the cart.
+          if (presentation.read(decodedText)) handleItemBarcodeTrigger(decodedText);
         },
-        (errorMessage) => {
-          // Normal scanning noise, ignore
+        () => {
+          if (closedRef.current || scannerRef.current !== html5QrCode) return;
+          presentation.miss(performance.now());
         }
       );
 

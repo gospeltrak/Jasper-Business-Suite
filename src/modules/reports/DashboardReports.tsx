@@ -1343,7 +1343,8 @@ export default function DashboardReports({
                 <div className="relative z-10 space-y-5">
                   <div>
                     <p className="text-[10px] font-extrabold text-white/70 uppercase tracking-widest mb-2.5">Store vs Shop</p>
-                    <div className="reports-split-grid gap-3">
+                    {/* The vector PDF needs explicit table columns; keep the screen cards unchanged. */}
+                    <div className="reports-split-grid gap-3" data-pdf-vector-ignore>
                       {[
                         { key: 'shop' as const, label: 'In Shop', icon: ShoppingBag, data: inventoryLocationTotals.shop },
                         { key: 'store' as const, label: 'In Store', icon: Package, data: inventoryLocationTotals.store },
@@ -1372,6 +1373,23 @@ export default function DashboardReports({
                         </div>
                       ))}
                     </div>
+                    <table className="hidden" hidden aria-hidden="true" data-inventory-location-pdf>
+                      <thead><tr><th>In Shop</th><th>In Store</th></tr></thead>
+                      <tbody>
+                        <tr>
+                          <td>Units: {inventoryLocationTotals.shop.units.toLocaleString()}</td>
+                          <td>Units: {inventoryLocationTotals.store.units.toLocaleString()}</td>
+                        </tr>
+                        <tr>
+                          <td>Cost of Goods: {currency}{Math.round(inventoryLocationTotals.shop.valuation).toLocaleString()}</td>
+                          <td>Cost of Goods: {currency}{Math.round(inventoryLocationTotals.store.valuation).toLocaleString()}</td>
+                        </tr>
+                        <tr>
+                          <td>If Sold Profit: {currency}{Math.round(inventoryLocationTotals.shop.potentialProfit).toLocaleString()}</td>
+                          <td>If Sold Profit: {currency}{Math.round(inventoryLocationTotals.store.potentialProfit).toLocaleString()}</td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </div>
 
                   {hasAnyWholesaleProduct && (

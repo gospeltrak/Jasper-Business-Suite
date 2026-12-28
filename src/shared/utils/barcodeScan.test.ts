@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Product } from '../../types';
-import { findBarcodeProduct, fitsPosShopStock, getBarcodeScanBox, getPosShopStock, posBarcodeMessage } from './barcodeScan';
+import { createCameraBarcodePresentationGate, findBarcodeProduct, fitsPosShopStock, getBarcodeScanBox, getPosShopStock, posBarcodeMessage } from './barcodeScan';
 
 const item = (overrides: Partial<Product> = {}): Product => ({ id: 'p1', name: 'Registered product', barcode: '0012345678905', sku: 'SKU-A', stockQty: 4, shopStockQty: 4, ...overrides } as Product);
 
@@ -56,5 +56,53 @@ describe('scanner geometry and supported languages', () => {
     expect(posBarcodeMessage('added', language, name)).toContain(name);
     expect(stock).toContain(language === 'sw' ? 'Stoki imeisha' : 'Out of stock');
     expect(missing).toContain(language === 'sw' ? 'Bidhaa haipo' : 'Product not found');
+  });
+});
+
+
+describe('camera barcode presentation (not a timed debounce)', () => {
+  it('accepts the first read and suppresses continuous reads indefinitely', () => {
+    const gate = createCameraBarcodePresentationGate();
+    expect(gate.read(' 0012345678905 ')).toBe(true);
+    for (let time = 100; time < 60_000; time += 100) {
+      expect(gate.read('0012345678905')).toBe(false);
+    }
+  });
+
+  it('ignores isolated or short decoding misses, and a pause without failed frames', () => {
+    const gate = createCameraBarcodePresentationGate();
+    expect(gate.read('123')).toBe(true);
+    gate.miss(100);
+    gate.miss(200);
+    expect(gate.read('123')).toBe(false);
+    // The old miss sequence cannot carry over after a good read, even much later.
+    gate.miss(10_000);
+    gate.miss(10_100);
+    gate.miss(10_200);
+    gate.miss(10_300);
+    expect(gate.read('123')).toBe(false);
+    gate.miss(20_000);
+    gate.miss(20_005);
+    gate.miss(20_010);
+    gate.miss(20_015);
+    gate.miss(20_020);
+    expect(gate.read('123')).toBe(false);
+  });
+
+  it('accepts the same barcode again only after evidence of leaving the camera', () => {
+    const gate = createCameraBarcodePresentationGate();
+    expect(gate.read('123')).toBe(true);
+    for (let time = 100; time <= 500; time += 100) gate.miss(time);
+    expect(gate.read('123')).toBe(true);
+    expect(gate.read('123')).toBe(false);
+  });
+
+  it('allows a different item immediately and starts a new camera stream unlatched', () => {
+    const gate = createCameraBarcodePresentationGate();
+    expect(gate.read('123')).toBe(true);
+    expect(gate.read('456')).toBe(true);
+    expect(gate.read('456')).toBe(false);
+    expect(createCameraBarcodePresentationGate().read('456')).toBe(true);
+    expect(gate.read('')).toBe(false);
   });
 });

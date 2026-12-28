@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import vm from 'node:vm';
-import { findBarcodeProduct, fitsPosShopStock, getPosShopStock, posBarcodeMessage } from '../../shared/utils/barcodeScan';
+import { createCameraBarcodePresentationGate, getBarcodeScanBox, findBarcodeProduct, fitsPosShopStock, getPosShopStock, posBarcodeMessage } from '../../shared/utils/barcodeScan';
 
 // Exercise the actual event handlers with React painting deliberately deferred.
 // This reproduces camera/HID callbacks arriving between two React renders.
@@ -34,14 +34,100 @@ function mount(stock = 4, language = 'en') {
     + '\nglobalThis.cartRef = cartRef; globalThis.latestProductsRef = latestProductsRef; globalThis.changeCart = setCart; globalThis.scan = handleScanSuccess;';
   vm.runInContext(stripTypeScriptTypes(code), context);
   context.scanHandlersRef = { current: { products: [product], onScanSuccess: context.scan } };
-  vm.runInContext(stripTypeScriptTypes(section(scanner, '  const handleItemBarcodeTrigger =', '  // Camera Lifecycle')) + '\nglobalThis.cameraRead = handleItemBarcodeTrigger;', context);
+  vm.runInContext(stripTypeScriptTypes(section(scanner, '  const handleItemBarcodeTrigger =', '  // Camera Lifecycle')) + '\nglobalThis.acceptedScan = handleItemBarcodeTrigger;', context);
   return context;
 }
 
+// Call the actual scanner's start/stop code using a mock decoder; cart event
+// dispatch still goes through the real barcode handler above.
+async function mountDecoder(stock = 10) {
+  const screen = mount(stock);
+  let now = 0;
+  const streams: any[] = [];
+  class Decoder {
+    isScanning = false;
+    success!: (value: string) => void;
+    miss!: () => void;
+    stop = vi.fn(async () => { this.isScanning = false; });
+    clear = vi.fn(async () => {});
+    async start(_camera: any, _config: any, success: (value: string) => void, miss: () => void) {
+      this.isScanning = true;
+      this.success = success;
+      this.miss = miss;
+      streams.push(this);
+    }
+  }
+  Object.assign(screen, {
+    scannerRef: { current: null },
+    Html5Qrcode: Decoder,
+    queueCameraOp: (op: () => Promise<void>) => op(),
+    createCameraBarcodePresentationGate,
+    getBarcodeScanBox,
+    performance: { now: () => now },
+    setCameraRetrying: vi.fn(),
+    setCameraErrorCode: vi.fn(),
+  });
+  // handleItemBarcodeTrigger was defined in mount(); evaluate the camera
+  // lifecycle in that same VM scope, preserving the real cart and callbacks.
+  vm.runInContext(stripTypeScriptTypes(section(scanner, '  const startCamera =', '  // Hardware Scanner Listener'))
+    + '\nglobalThis.openCamera = startCamera; globalThis.closeCamera = stopCamera;', screen);
+  await screen.openCamera();
+  return {
+    screen,
+    streams,
+    read: (code: string, elapsed = 100) => { now += elapsed; streams.at(-1).success(code); },
+    miss: (elapsed = 100) => { now += elapsed; streams.at(-1).miss(); },
+  };
+}
+
 describe('POS camera/barcode cart integration', () => {
-  it.each([3, 4])('accepts exactly %s rapid scans and consistently reports sold out afterwards', stock => {
+  it('adds one item only while the camera continuously sees its barcode, including after 1.8 seconds', async () => {
+    const { screen, streams, read } = await mountDecoder();
+    for (let frame = 0; frame < 200; frame++) read('0012345678905');
+    expect(screen.cartRef.current[0].qty).toBe(1);
+    expect(screen.playCartSuccessBeepAfterPaint).toHaveBeenCalledTimes(1);
+    expect(streams[0].isScanning).toBe(true);
+    expect(streams[0].stop).not.toHaveBeenCalled();
+  });
+
+  it('does not rearm on camera noise, but removing and re-presenting adds one more item', async () => {
+    const { screen, read, miss } = await mountDecoder();
+    read('0012345678905');
+    miss(100); miss(100);
+    read('0012345678905');
+    read('0012345678905', 10_000); // elapsed wall time is not removal
+    expect(screen.cartRef.current[0].qty).toBe(1);
+    for (let frame = 0; frame < 5; frame++) miss();
+    for (let frame = 0; frame < 20; frame++) read('0012345678905');
+    expect(screen.cartRef.current[0].qty).toBe(2);
+    expect(screen.playCartSuccessBeepAfterPaint).toHaveBeenCalledTimes(2);
+  });
+
+  it('accepts a new barcode immediately, ignores stale callbacks, and rearms a new stream', async () => {
+    const { screen, streams, read } = await mountDecoder();
+    const second = { ...screen.products[0], id: 'p2', name: 'Second item', barcode: '9999999999999' };
+    screen.products.push(second);
+    screen.latestProductsRef.current = screen.products;
+    read('0012345678905');
+    read(second.barcode);
+    read(second.barcode);
+    expect(screen.cartRef.current.map((item: any) => item.qty)).toEqual([1, 1]);
+    const oldStream = streams[0];
+    screen.closedRef.current = true;
+    oldStream.success('0012345678905');
+    await screen.closeCamera();
+    screen.closedRef.current = false;
+    await screen.openCamera();
+    oldStream.success('0012345678905');
+    for (let i = 0; i < 5; i++) oldStream.miss();
+    expect(screen.cartRef.current.map((item: any) => item.qty)).toEqual([1, 1]);
+    read(second.barcode);
+    expect(screen.cartRef.current.find((item: any) => item.product.id === second.id).qty).toBe(2);
+  });
+
+  it.each([3, 4])('accepts exactly %s dispatched scans and consistently reports sold out afterwards', stock => {
     const screen = mount(stock);
-    for (let count = 0; count < 7; count++) screen.cameraRead('0012345678905');
+    for (let count = 0; count < 7; count++) screen.acceptedScan('0012345678905');
     expect(screen.cartRef.current[0].qty).toBe(stock);
     expect(screen.playCartSuccessBeepAfterPaint).toHaveBeenCalledTimes(stock);
     expect(screen.playWarningBeep).toHaveBeenCalledTimes(7 - stock);
@@ -52,8 +138,8 @@ describe('POS camera/barcode cart integration', () => {
 
   it('reports an existing zero-stock product differently from a genuinely unknown barcode', () => {
     const screen = mount(0, 'sw');
-    screen.cameraRead('0012345678905');
-    screen.cameraRead('9999999999999');
+    screen.acceptedScan('0012345678905');
+    screen.acceptedScan('9999999999999');
     expect(screen.cartRef.current).toHaveLength(0);
     expect(screen.addScanToast.mock.calls).toEqual([
       ['warning', 'Stoki imeisha — Lim Cleaner'], ['error', 'Bidhaa haipo — 9999999999999'],
@@ -63,16 +149,16 @@ describe('POS camera/barcode cart integration', () => {
 
   it('uses the current catalogue and stock after the scanner has already opened', () => {
     const screen = mount(4);
-    screen.cameraRead('0012345678905');
+    screen.acceptedScan('0012345678905');
     const product = { ...screen.products[0], shopStockQty: 1, stockQty: 1 };
     screen.latestProductsRef.current = [product];
     screen.scanHandlersRef.current = { products: [product], onScanSuccess: screen.scan };
-    screen.cameraRead('0012345678905');
+    screen.acceptedScan('0012345678905');
     expect(screen.cartRef.current[0].qty).toBe(1);
     expect(screen.addScanToast.mock.calls.at(-1)[0]).toBe('warning');
     screen.latestProductsRef.current = [];
     screen.scanHandlersRef.current.products = [];
-    screen.cameraRead('0012345678905');
+    screen.acceptedScan('0012345678905');
     expect(screen.addScanToast.mock.calls.at(-1)[0]).toBe('error');
   });
 
@@ -97,11 +183,11 @@ describe('POS camera/barcode cart integration', () => {
   it('reserves cart edits before the next scan and ignores late reads after closing', () => {
     const screen = mount(4);
     screen.changeCart((cart: any[]) => [{ product: screen.products[0], qty: 3, discount: 0, discountType: 'percent' }, ...cart]);
-    screen.cameraRead('0012345678905');
-    screen.cameraRead('0012345678905');
+    screen.acceptedScan('0012345678905');
+    screen.acceptedScan('0012345678905');
     expect(screen.cartRef.current[0].qty).toBe(4);
     screen.closedRef.current = true;
-    screen.cameraRead('0012345678905');
+    screen.acceptedScan('0012345678905');
     expect(screen.addScanToast).toHaveBeenCalledTimes(2);
   });
 });

@@ -1039,7 +1039,7 @@ const renderVectorDocumentBody = (
   const consumedByRow = new Set<Element>();
   Array.from(source.querySelectorAll<HTMLElement>('div,li')).forEach((el) => {
     if (!(includeHidden || isElementVisible(el))) return;
-    if (el.closest('button,[role="button"],input,textarea,select,.print\\:hidden')) return;
+    if (el.closest('button,[role="button"],input,textarea,select,.print\\:hidden,[data-pdf-vector-ignore]')) return;
     if (el.querySelector('table')) return;
     if (Array.from(rowLayoutElements).some((row) => row !== el && row.contains(el))) return;
     const style = window.getComputedStyle(el);
@@ -1054,7 +1054,7 @@ const renderVectorDocumentBody = (
   const nodes = Array.from(source.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,p,span,div,section,li,table,img'))
     .filter(el => includeHidden || isElementVisible(el))
     .filter((el) => {
-      if (el.closest('button,[role="button"],input,textarea,select,.print\\:hidden')) return false;
+      if (el.closest('button,[role="button"],input,textarea,select,.print\\:hidden,[data-pdf-vector-ignore]')) return false;
       if (rowLayoutElements.has(el)) return true;
       if (consumedByRow.has(el)) return false;
       if (el.tagName === 'TABLE') return true;

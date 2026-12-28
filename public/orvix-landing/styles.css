@@ -214,17 +214,18 @@
  .hero-heading h1{font-size:clamp(20px,5.25vw,34px)}
 }
 
-/* Compact mobile platform marks, and a stable two-line typing animation. */
+/* Compact mobile platform marks. The heading's real text reserves the same
+   two-line layout at every width while its typed prefix is painted on top. */
 @media(max-width:650px){
  .phone-stage .store-badges{gap:4px}
  .phone-stage .store-badge{min-width:68px;min-height:20px;padding:3px 5px;gap:4px}
  .phone-stage .store-badge img{width:13px;height:13px}
  .phone-stage .store-badge b{font-size:7px}
- .headline-line{display:inline-block;position:relative;white-space:nowrap}
- .headline-line[data-typing]{color:transparent}
- .headline-line[data-typing]::after{content:attr(data-typed) / "";position:absolute;top:0;left:0;color:#fff;white-space:pre}
- .headline-line[data-cursor]::after{border-right:1px solid #fff}
 }
+.headline-line{display:inline-block;position:relative;white-space:nowrap}
+.headline-line[data-typing]{color:transparent}
+.headline-line[data-typing]::after{content:attr(data-typed) / "";position:absolute;top:0;left:0;color:#fff;white-space:pre}
+.headline-line[data-cursor]::after{border-right:1px solid #fff}
 @media(prefers-reduced-motion:reduce){
  .headline-line[data-typing]{color:inherit}
  .headline-line[data-typing]::after{content:none}

@@ -6,7 +6,8 @@ import PurchasePaymentModal, { type AddPurchasePayment } from './PurchasePayment
 import ModernSelect from '../../shared/components/ModernSelect';
 import CachedImage from '../../shared/components/CachedImage';
 import { addBatchToProduct, createInventoryBatch, reversePurchaseInventory } from '../../shared/utils/inventoryCosting';
-import { formatProductQuantity } from '../../shared/utils/unitFormatter';
+import LazyDashboardBarcodeScanner from '../../shared/components/LazyDashboardBarcodeScanner';
+import { findBarcodeProduct } from '../../shared/utils/barcodeScan';
 import { calculateBaseCost, convertToBaseQuantity, getBaseUnitLabel, resolvePackageLevels } from '../../shared/utils/universalUnits';
 import { calculateFractionPurchaseLine, isFractionSaleEnabled, resolveFractionSaleConfig } from '../sales/utils/fractionSale';
 import { formatLocalDate, localDateToIso } from '../../shared/utils/localDate';
@@ -503,26 +504,22 @@ export default function DashboardPurchases({
 
   const [searchTerm, setSearchTerm] = useState('');
   const [cart, setCart] = useState<Array<{ product: Product; qty: number; costPrice: number | ''; unitLevelId: string; expiryDate?: string }>>([]);
-  // Drives a brief "added to cart" pop/checkmark on a catalog card's + badge
-  // (see handleAddToCart) so clicking a product gives visible confirmation.
-  const [justAddedProductId, setJustAddedProductId] = useState<string | null>(null);
-  const justAddedTimeoutRef = useRef<number>(0);
-  useEffect(() => () => window.clearTimeout(justAddedTimeoutRef.current), []);
+  const [purchaseScannerOpen, setPurchaseScannerOpen] = useState(false);
+  const [purchaseScanFeedback, setPurchaseScanFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const closePurchaseScanner = () => {
+    setPurchaseScannerOpen(false);
+    setPurchaseScanFeedback(null);
+  };
+  useEffect(() => {
+    if (activeSubTab !== 'till') {
+      setPurchaseScannerOpen(false);
+      setPurchaseScanFeedback(null);
+    }
+  }, [activeSubTab]);
 
-  // Tablet/desktop split layout: the right panel (supplier/cart/payment) must
-  // always show its full content with no internal scroll -- it drives the
-  // row's height. The left panel (product catalog) is locked to match that
-  // measured height and scrolls internally instead. This is done with a
-  // ResizeObserver rather than pure CSS (e.g. relying on the grid's
-  // automatic-minimum-size behavior) because this exact codebase has already
-  // hit a real Safari/iPad-only CSS quirk once this session (a flex grid
-  // item not stretching the way every desktop-browser check said it would);
-  // a JS-measured pixel height has no such cross-browser ambiguity.
-  const purchasesCartColRef = useRef<HTMLDivElement>(null);
   const [isPurchasesTabletUp, setIsPurchasesTabletUp] = useState(
     () => typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : false
   );
-  const [purchasesCartHeight, setPurchasesCartHeight] = useState<number | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -533,27 +530,6 @@ export default function DashboardPurchases({
     return () => mql.removeEventListener('change', handleChange);
   }, []);
 
-  useEffect(() => {
-    if (!isPurchasesTabletUp || !purchasesCartColRef.current || typeof ResizeObserver === 'undefined') {
-      setPurchasesCartHeight(null);
-      return;
-    }
-    const el = purchasesCartColRef.current;
-    const observer = new ResizeObserver(() => {
-      // getBoundingClientRect (not entry.contentRect) on purpose:
-      // ResizeObserver's contentRect always reports the CONTENT box only,
-      // excluding this column's own padding/border -- applying that
-      // shorter number as the catalog column's CSS height (which, under
-      // this app's global border-box sizing, includes ITS OWN padding/
-      // border) made the catalog column render visibly shorter than the
-      // cart column by roughly 2x the padding, instead of matching it
-      // exactly. getBoundingClientRect returns the true rendered
-      // border-box height, which is what a CSS height needs to match.
-      setPurchasesCartHeight(el.getBoundingClientRect().height);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [isPurchasesTabletUp]);
   const [paymentMethod, setPaymentMethod] = useState<string>('Cash');
   const [fundingRows, setFundingRows] = useState<PurchaseFundingRow[]>([createPurchaseFundingRow()]);
   const [purchaseSuccess, setPurchaseSuccess] = useState(false);
@@ -740,45 +716,50 @@ export default function DashboardPurchases({
     });
 
   // Filtered products for till search
-  const filteredProducts = products.filter(p =>
+  const normalizedSearch = searchTerm.trim().toLowerCase();
+  const filteredProducts = normalizedSearch ? products.filter(p =>
     !p.isVariationParent && (
-    String(p.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    String(p.sku || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    String(p.barcode || '').includes(searchTerm))
-  );
+    String(p.name || '').toLowerCase().includes(normalizedSearch) ||
+    String(p.sku || '').toLowerCase().includes(normalizedSearch) ||
+    String(p.barcode || '').includes(normalizedSearch))
+  ) : [];
 
-  // Add Product to Cart
+  // Add Product to Cart. Functional updates also handle rapid scanner events
+  // before React paints the previous item.
   const handleAddToCart = (product: Product) => {
-    if (product.isVariationParent) return;
-    const existing = cart.find(item => item.product.id === product.id);
-    if (existing) {
-      setCart(cart.map(item =>
-        item.product.id === product.id
-          ? { ...item, qty: item.qty + 1 }
-          : item
-      ));
-    } else {
-      setCart([...cart, { product, qty: 1, costPrice: product.costPrice, unitLevelId: 'base' }]);
+    if (product.isVariationParent || purchaseSaveInFlightRef.current) return;
+    setCart(current => {
+      const existing = current.find(item => item.product.id === product.id);
+      return existing
+        ? current.map(item => item.product.id === product.id ? { ...item, qty: item.qty + 1 } : item)
+        : [...current, { product, qty: 1, costPrice: product.costPrice, unitLevelId: 'base' }];
+    });
+  };
+
+  const handlePurchaseScan = (code: string) => {
+    if (purchaseSaveInFlightRef.current) return;
+    const product = findBarcodeProduct(products.filter(p => !p.isVariationParent), code);
+    if (!product) {
+      setPurchaseScanFeedback({ type: 'error', text: `Product not found: ${code}` });
+      return;
     }
-    // Brief "added" confirmation on the card's + badge (see justAddedProductId
-    // below) -- clicking previously gave no feedback that anything happened.
-    setJustAddedProductId(product.id);
-    window.clearTimeout(justAddedTimeoutRef.current);
-    justAddedTimeoutRef.current = window.setTimeout(() => setJustAddedProductId(null), 700);
+    handleAddToCart(product);
+    setSearchTerm('');
+    setPurchaseScanFeedback({ type: 'success', text: `${product.name} added` });
   };
 
   const handleUpdateQty = (productId: string, val: number) => {
     if (val <= 0) {
-      setCart(cart.filter(item => item.product.id !== productId));
+      setCart(current => current.filter(item => item.product.id !== productId));
     } else {
-      setCart(cart.map(item =>
+      setCart(current => current.map(item =>
         item.product.id === productId ? { ...item, qty: val } : item
       ));
     }
   };
 
   const handleUpdateCostPrice = (productId: string, cost: number | '') => {
-    setCart(cart.map(item =>
+    setCart(current => current.map(item =>
       item.product.id === productId ? { ...item, costPrice: cost === '' ? '' : Math.max(0, cost) } : item
     ));
   };
@@ -809,7 +790,7 @@ export default function DashboardPurchases({
   };
 
   const handleUpdateUnitLevel = (productId: string, unitLevelId: string) => {
-    setCart(cart.map(item => {
+    setCart(current => current.map(item => {
       if (item.product.id !== productId) return item;
       // Re-express the cost in the newly selected unit instead of silently
       // keeping the old unit's number under a different label -- switching
@@ -823,7 +804,7 @@ export default function DashboardPurchases({
   };
 
   const handleUpdateExpiryDate = (productId: string, expiryDate: string) => {
-    setCart(cart.map(item =>
+    setCart(current => current.map(item =>
       item.product.id === productId ? { ...item, expiryDate: expiryDate || undefined } : item
     ));
   };
@@ -885,6 +866,7 @@ export default function DashboardPurchases({
   const handleCommitPurchase = async () => {
     if (purchaseSaveInFlightRef.current || purchaseSuccess) return;
     purchaseSaveInFlightRef.current = true;
+    closePurchaseScanner();
     setIsSavingPurchase(true);
     let completed = false;
     try {
@@ -1703,107 +1685,8 @@ export default function DashboardPurchases({
 
         ) : (
           /* ── ADD PURCHASE TAB ─────────────────────────────────────────── */
-          <div className={`gap-6 purchases-tablet-split-grid ${isPurchasesTabletUp ? '' : 'pb-4'}`}>
-
-            {/* Left panel: Product List — hidden on mobile (use search in cart) */}
-            <div
-              className="block bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 space-y-5 shadow-xs purchases-tablet-catalog-col"
-              style={isPurchasesTabletUp && purchasesCartHeight ? { height: purchasesCartHeight } : undefined}
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0">
-                <div>
-                  <h5 className="font-black text-slate-800 text-sm font-sans">Product List</h5>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-mono">Select items to procure</p>
-                </div>
-
-                {/* Search bar */}
-                <div className="relative w-full sm:max-w-xs">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input 
-                    type="text"
-                    placeholder="Scan barcode, code, or name..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full bg-slate-100 border border-slate-200 px-3 py-2.5 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white pl-9 text-slate-800 font-sans"
-                  />
-                </div>
-              </div>
-
-              {/* Product cards */}
-              <div className="gap-3 max-h-[950px] overflow-y-auto pr-1 purchases-product-grid">
-                {filteredProducts.map(prod => (
-                  <motion.div
-                    key={prod.id}
-                    onClick={() => handleAddToCart(prod)}
-                    animate={justAddedProductId === prod.id ? { scale: [1, 1.045, 1] } : { scale: 1 }}
-                    transition={{ duration: 0.32, ease: 'easeOut' }}
-                    className={`border bg-slate-50/50 hover:bg-emerald-50/20 p-4 rounded-2xl xl:h-60 flex flex-col justify-between space-y-3 cursor-pointer transition-colors hover:shadow-sm group ${
-                      justAddedProductId === prod.id ? 'border-emerald-400 shadow-sm' : 'border-slate-200 hover:border-emerald-400'
-                    }`}
-                  >
-                    <div className="h-28 rounded-xl bg-white border border-slate-100 flex items-center justify-center overflow-hidden">
-                      {prod.image ? (
-                        <CachedImage src={prod.image} alt={prod.name} className="h-full w-full object-contain p-2" />
-                      ) : (
-                        <Package className="h-9 w-9 text-slate-200" />
-                      )}
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex flex-col gap-1">
-                        <span translate="no" className="inline-block self-start max-w-full truncate text-[9px] font-mono tracking-wider font-extrabold bg-slate-200/60 px-2 py-0.5 rounded text-slate-500">
-                          {prod.sku}
-                        </span>
-                        <span className="text-[9.5px] font-bold text-slate-400 font-mono">
-                          Stock: {formatProductQuantity(prod.stockQty, prod)}
-                        </span>
-                      </div>
-                      <h6 translate="no" className="text-xs font-bold text-slate-800 line-clamp-2 leading-tight group-hover:text-emerald-700">{prod.name}</h6>
-                    </div>
-                    <div className="flex justify-between items-center border-t border-slate-100 pt-2 text-[11px]">
-                      <div>
-                        <span className="text-slate-400">Cost: </span>
-                        <span className="font-bold text-slate-700 font-mono">{currency}{prod.costPrice.toLocaleString()}</span>
-                      </div>
-                      <div className="relative text-emerald-600 bg-emerald-50 font-black p-1 rounded-lg overflow-hidden">
-                        <AnimatePresence mode="wait" initial={false}>
-                          {justAddedProductId === prod.id ? (
-                            <motion.div
-                              key="added"
-                              initial={{ scale: 0.4, opacity: 0 }}
-                              animate={{ scale: 1, opacity: 1 }}
-                              exit={{ scale: 0.4, opacity: 0 }}
-                              transition={{ duration: 0.22, ease: 'easeOut' }}
-                            >
-                              <CheckCircle className="w-3.5 h-3.5" />
-                            </motion.div>
-                          ) : (
-                            <motion.div
-                              key="plus"
-                              initial={{ scale: 0.4, opacity: 0 }}
-                              animate={{ scale: 1, opacity: 1 }}
-                              exit={{ scale: 0.4, opacity: 0 }}
-                              transition={{ duration: 0.18, ease: 'easeOut' }}
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    </div>
-                  </motion.div>
-                ))}
-
-                {filteredProducts.length === 0 && (
-                  <div className="col-span-2 text-center p-12 space-y-2 text-slate-500 text-xs">
-                    <Package className="w-8 h-8 mx-auto text-slate-300" />
-                    <p className="font-bold">No products matched</p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Right panel: Cart & Order Metadata — full width on mobile */}
-            <div ref={purchasesCartColRef} className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 space-y-5 shadow-xs purchases-tablet-cart-col">
+          <div className={isPurchasesTabletUp ? '' : 'pb-4'}>
+            <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 space-y-5 shadow-xs">
 
               {/* Purchase Entry Date / backdate — same pattern as DashboardPOS.tsx's
                   Sale Entry Date picker, so a purchase can be recorded against the
@@ -1880,20 +1763,22 @@ export default function DashboardPurchases({
                   <Search className="w-4 h-4 text-slate-400 shrink-0" />
                   <input
                     type="text"
-                    placeholder="Search & add product to cart..."
-                    className="flex-1 bg-transparent border-none outline-none text-xs text-slate-700 placeholder-slate-400"
+                    placeholder="Search name, code or barcode..."
+                    className="flex-1 min-w-0 bg-transparent border-none outline-none text-xs text-slate-700 placeholder-slate-400"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                   />
-                  <button type="button" className="flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-2 py-1 rounded-lg whitespace-nowrap">
-                    <ScanBarcode className="w-3.5 h-3.5" /> Scan
+                  <button type="button" aria-expanded={purchaseScannerOpen} disabled={isSavingPurchase || purchaseSuccess}
+                    onClick={() => purchaseScannerOpen ? closePurchaseScanner() : setPurchaseScannerOpen(true)}
+                    className="flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-2 py-2 rounded-lg whitespace-nowrap shrink-0 disabled:opacity-50">
+                    <ScanBarcode className="w-3.5 h-3.5" /> {purchaseScannerOpen ? 'Close' : 'Scan'}
                   </button>
                 </div>
-                {/* On mobile: show inline product search results */}
+                {/* A single cart search serves all screen sizes. */}
                 {searchTerm && filteredProducts.length > 0 && (
-                  <div className="sm:hidden space-y-1.5 border border-emerald-100 rounded-xl bg-emerald-50/30 p-2">
+                  <div className="space-y-1.5 max-h-56 overflow-y-auto border border-emerald-100 rounded-xl bg-emerald-50/30 p-2">
                     <p className="text-[10px] font-black text-emerald-700 uppercase tracking-widest px-1">Tap to add</p>
-                    {filteredProducts.slice(0, 5).map(prod => (
+                    {filteredProducts.slice(0, 30).map(prod => (
                       <button
                         key={prod.id}
                         type="button"
@@ -1913,9 +1798,31 @@ export default function DashboardPurchases({
                         <span className="text-[10px] font-bold text-emerald-600 ml-2 shrink-0">+ Add</span>
                       </button>
                     ))}
+                    {filteredProducts.length > 30 && <p className="text-[10px] text-slate-500 px-1">Refine search for more results</p>}
                   </div>
                 )}
 
+                {searchTerm.trim() && filteredProducts.length === 0 && (
+                  <p className="text-xs text-slate-500">No products matched</p>
+                )}
+                <div className="flex flex-col md:flex-row gap-3 items-start">
+                  {purchaseScannerOpen && (
+                    <div className="w-full md:w-[42%] shrink-0 min-w-0 space-y-2">
+                      <LazyDashboardBarcodeScanner
+                        isOpen={purchaseScannerOpen}
+                        onClose={closePurchaseScanner}
+                        products={products.filter(p => !p.isVariationParent)}
+                        onScanSuccess={handlePurchaseScan}
+                        inline
+                      />
+                      {purchaseScanFeedback && (
+                        <p role="status" className={`text-xs font-semibold break-words ${purchaseScanFeedback.type === 'success' ? 'text-emerald-700' : 'text-red-600'}`}>
+                          {purchaseScanFeedback.text}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <div className="w-full min-w-0 flex-1 space-y-3.5">
                 <h6 className="text-[10.5px] font-black uppercase tracking-wider text-slate-500 font-mono flex items-center justify-between">
                   <span>Purchased Items ({cart.length})</span>
                   {cart.length > 0 && <span className="text-emerald-600">{currency}{cart.reduce((s,i) => s + (Number(i.costPrice) || 0) * i.qty, 0).toLocaleString()}</span>}
@@ -1925,8 +1832,7 @@ export default function DashboardPurchases({
                   <div className="py-10 border-2 border-dashed border-slate-200 rounded-2xl text-center text-xs text-slate-400 space-y-1">
                     <ClipboardList className="w-7 h-7 mx-auto text-slate-300" />
                     <p className="font-bold">Cart is empty</p>
-                    <p className="text-[10px] text-slate-400 font-sans sm:hidden">Search a product above to add it</p>
-                    <p className="text-[10px] text-slate-400 font-sans hidden sm:block">Click products on the left to add them</p>
+                    <p className="text-[10px] text-slate-400 font-sans">Search or scan a product to add it</p>
                   </div>
                 ) : (
                   <div className="space-y-2 max-h-[320px] sm:max-h-[220px] overflow-y-auto pr-1">
@@ -2005,6 +1911,8 @@ export default function DashboardPurchases({
                     ))}
                   </div>
                 )}
+                  </div>
+                </div>
               </div>
 
               {/* Purchase adjustments follow the cart so the form reads in

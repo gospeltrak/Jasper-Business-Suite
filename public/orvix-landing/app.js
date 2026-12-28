@@ -158,10 +158,9 @@ document.querySelectorAll('.package-grid article').forEach(card=>{
   const summary=document.createElement('summary');summary.textContent='See plan details';
   list.before(details);details.append(summary,list);
 });
-// Only animate the mobile hero. Text remains in the document for accessibility
+// Animate the hero at every viewport width. Text remains in the document for accessibility
 // and layout; the temporary visual layer reveals complete characters once.
 const headlineLines=[...document.querySelectorAll('.headline-line')];
-const mobileHeadline=matchMedia('(max-width:650px)');
 const reducedHeadlineMotion=matchMedia('(prefers-reduced-motion:reduce)');
 let headlineFrame=0, headlineLanguage='';
 function finishHeadlineTyping(){
@@ -173,14 +172,14 @@ function typeHeadline(lang){
  if(headlineLanguage===lang)return;
  headlineLanguage=lang;
  finishHeadlineTyping();
- if(!mobileHeadline.matches||reducedHeadlineMotion.matches)return;
+ if(reducedHeadlineMotion.matches)return;
  const characters=headlineLines.map(line=>Array.from(line.textContent));
  const length=characters.reduce((n,line)=>n+line.length,0);
  const duration=3000;
  headlineLines.forEach(line=>{line.dataset.typing='';line.dataset.typed='';});
  let start;
  function frame(now){
-  if(!mobileHeadline.matches||reducedHeadlineMotion.matches){finishHeadlineTyping();return;}
+  if(reducedHeadlineMotion.matches){finishHeadlineTyping();return;}
   start??=now;
   let remaining=Math.min(length,Math.floor((now-start)/duration*length)+1);
   let cursorShown=false;
@@ -196,7 +195,6 @@ function typeHeadline(lang){
  }
  headlineFrame=requestAnimationFrame(frame);
 }
-mobileHeadline.addEventListener('change',finishHeadlineTyping);
 reducedHeadlineMotion.addEventListener('change',finishHeadlineTyping);
 const syncLanguagePicker=lang=>{const savedOption=document.querySelector(`.language-menu button[data-lang="${lang}"]`);if(!savedOption)return;document.querySelectorAll('.language-menu button').forEach(item=>{const selected=item===savedOption;item.setAttribute('aria-selected',String(selected));item.querySelector('b').textContent=selected?'✓':''});languageToggle.querySelector('b').textContent=lang.toUpperCase();applyLandingLanguage(lang);const guides=document.querySelector('[data-business-guides]');if(guides)guides.href=lang==='sw'?'/blog':'/blog/en';typeHeadline(lang)};
 const languageToggle=document.querySelector('.language-toggle'),languageMenu=document.querySelector('.language-menu');languageToggle.addEventListener('click',()=>{const open=languageMenu.hidden;languageMenu.hidden=!open;languageToggle.setAttribute('aria-expanded',String(open))});document.querySelectorAll('.language-menu button').forEach(option=>option.addEventListener('click',()=>{syncLanguagePicker(option.dataset.lang);window.parent.postMessage({type:'orvix-language-change',language:option.dataset.lang},window.location.origin);languageMenu.hidden=true;languageToggle.setAttribute('aria-expanded','false')}));document.addEventListener('click',event=>{if(!event.target.closest('.language-picker')){languageMenu.hidden=true;languageToggle.setAttribute('aria-expanded','false')}});

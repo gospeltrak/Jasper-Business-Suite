@@ -3,6 +3,38 @@ import type { LanguageType } from '../contexts/LanguageContext';
 
 export type PosBarcodeOutcome = 'added' | 'out-of-stock' | 'not-found' | 'channel-blocked';
 
+/** Accept a camera barcode once per presentation, never on a wall-clock timeout.
+ * At 10 frames/sec, five consecutive misses over at least 350ms are evidence
+ * that a barcode has left the decoding area; one blurred frame is not.
+ * A successful read of any barcode cancels the miss sequence. This gate is
+ * scoped to one camera stream, not to manual/HID scanner events.
+ */
+export function createCameraBarcodePresentationGate() {
+  let heldCode: string | null = null;
+  let consecutiveMisses = 0;
+  let firstMissAt = 0;
+
+  return {
+    read(raw: string): boolean {
+      const code = raw.trim();
+      if (!code) return false;
+      consecutiveMisses = 0;
+      if (heldCode === code) return false;
+      heldCode = code;
+      return true;
+    },
+    miss(now: number): void {
+      if (heldCode === null) return;
+      if (consecutiveMisses === 0) firstMissAt = now;
+      consecutiveMisses++;
+      if (consecutiveMisses >= 5 && now - firstMissAt >= 350) {
+        heldCode = null;
+        consecutiveMisses = 0;
+      }
+    },
+  };
+}
+
 /** Recognize registered products even when their shop stock is zero. */
 export function findBarcodeProduct(products: readonly Product[], raw: string): Product | null {
   const code = raw.trim();
