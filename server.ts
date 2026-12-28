@@ -1682,6 +1682,16 @@ export async function createApp(options: { serveClient?: boolean } = {}) {
     }
   });
 
+  // Deny unauthenticated requests to the new read-only Security Center
+  // before a missing Preview auth configuration can produce a server error.
+  // Authenticated requests still pass through the full Super Admin middleware.
+  app.use('/api/super-admin/security/summary', (req, res, next) => {
+    if (req.method === 'GET' && !getBearerToken(req)) {
+      return platformAdminError(res, Object.assign(new Error('Authentication required'), { status: 401 }));
+    }
+    return next();
+  });
+
   app.use('/api/super-admin', async (req, res, next) => {
     if (req.method === 'OPTIONS') return next();
     try {

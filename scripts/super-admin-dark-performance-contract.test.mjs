@@ -109,6 +109,7 @@ test('13 security evidence categories and single open accordion', () => {
   assert.match(host, /activeTab === 'security'[\s\S]*?<SecurityActivityView onNavigate=/);
 });
 test('aggregate summary is admin-authenticated, no-store and read-only', () => {
+  assert.match(server, /app\.use\('\/api\/super-admin\/security\/summary'[\s\S]*?!getBearerToken\(req\)[\s\S]*?status: 401/);
   assert.match(route, /await requirePlatformAdmin\(req\)/);
   assert.ok(route.indexOf('await requirePlatformAdmin') < route.indexOf('$queryRaw'));
   assert.match(route, /private, no-store/);
