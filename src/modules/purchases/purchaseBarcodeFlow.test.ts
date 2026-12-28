@@ -20,7 +20,7 @@ function mount() {
   let search = 'manual text';
   const pending: ((items: any[]) => any[])[] = [];
   const context = vm.createContext({
-    products, findBarcodeProduct, purchaseSaveInFlightRef: { current: false },
+    products, findBarcodeProduct, purchaseSaveInFlightRef: { current: false }, quantityEditorProductId: null,
     setCart: (fn: (items: any[]) => any[]) => pending.push(fn),
     setPurchaseScanFeedback: (value: unknown) => { feedback = value; },
     setSearchTerm: (value: string) => { search = value; },
@@ -53,6 +53,13 @@ describe('Purchases camera and cart', () => {
     expect(s.flush()).toHaveLength(0);
     s.context.purchaseSaveInFlightRef.current = true;
     s.scan('001'); expect(s.flush()).toHaveLength(0);
+  });
+  it('does not scan while a quantity dialog is open', () => {
+    const s = mount();
+    s.context.quantityEditorProductId = '1';
+    s.scan('001'); expect(s.flush()).toHaveLength(0);
+    s.context.quantityEditorProductId = null;
+    s.scan('001'); expect(s.flush()[0].qty).toBe(1);
   });
   it('keeps scan inline, removes the product list, and makes cart search available at every width', () => {
     expect(source).not.toContain('Product List');

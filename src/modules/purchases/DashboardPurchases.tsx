@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Product, Supplier, Purchase, PurchaseItem, Tenant, SystemSettings, PaymentChannel } from '../../types';
 import { getMaskedAccountReference } from '../../shared/utils/paymentAccounts';
 import PurchasePaymentModal, { type AddPurchasePayment } from './PurchasePaymentModal';
+import PurchaseQuantityModal from './PurchaseQuantityModal';
 import ModernSelect from '../../shared/components/ModernSelect';
 import CachedImage from '../../shared/components/CachedImage';
 import { addBatchToProduct, createInventoryBatch, reversePurchaseInventory } from '../../shared/utils/inventoryCosting';
@@ -504,6 +505,8 @@ export default function DashboardPurchases({
 
   const [searchTerm, setSearchTerm] = useState('');
   const [cart, setCart] = useState<Array<{ product: Product; qty: number; costPrice: number | ''; unitLevelId: string; expiryDate?: string }>>([]);
+  const [quantityEditorProductId, setQuantityEditorProductId] = useState<string | null>(null);
+  const quantityEditorItem = cart.find(item => item.product.id === quantityEditorProductId);
   const [purchaseScannerOpen, setPurchaseScannerOpen] = useState(false);
   const [purchaseScanFeedback, setPurchaseScanFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const closePurchaseScanner = () => {
@@ -512,6 +515,7 @@ export default function DashboardPurchases({
   };
   useEffect(() => {
     if (activeSubTab !== 'till') {
+      setQuantityEditorProductId(null);
       setPurchaseScannerOpen(false);
       setPurchaseScanFeedback(null);
     }
@@ -737,7 +741,7 @@ export default function DashboardPurchases({
   };
 
   const handlePurchaseScan = (code: string) => {
-    if (purchaseSaveInFlightRef.current) return;
+    if (purchaseSaveInFlightRef.current || quantityEditorProductId !== null) return;
     const product = findBarcodeProduct(products.filter(p => !p.isVariationParent), code);
     if (!product) {
       setPurchaseScanFeedback({ type: 'error', text: `Product not found: ${code}` });
@@ -1897,7 +1901,10 @@ export default function DashboardPurchases({
                             <button type="button" onClick={() => handleUpdateQty(item.product.id, item.qty - 1)} className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer">
                               <Minus className="w-3 h-3" />
                             </button>
-                            <span className="w-6 text-center font-extrabold text-slate-800 text-xs">{item.qty}</span>
+                            <button type="button" aria-label={`Edit quantity for ${item.product.name}: ${item.qty}`} aria-haspopup="dialog"
+                              disabled={isSavingPurchase || purchaseSuccess}
+                              onClick={() => setQuantityEditorProductId(item.product.id)}
+                              className="min-w-6 px-0.5 rounded text-center font-extrabold text-slate-800 text-xs cursor-pointer hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-emerald-500 disabled:opacity-50">{item.qty}</button>
                             <button type="button" onClick={() => handleUpdateQty(item.product.id, item.qty + 1)} className="p-1 text-slate-550 hover:text-slate-800 cursor-pointer">
                               <Plus className="w-3 h-3" />
                             </button>
@@ -2106,6 +2113,19 @@ export default function DashboardPurchases({
       </div>
 
       {/* ── MODALS ── */}
+      {activeSubTab === 'till' && quantityEditorItem && (
+        <PurchaseQuantityModal key={quantityEditorItem.product.id}
+          productName={quantityEditorItem.product.name}
+          quantity={quantityEditorItem.qty}
+          onClose={() => setQuantityEditorProductId(null)}
+          onConfirm={quantity => {
+            if (!purchaseSaveInFlightRef.current && !purchaseSuccess) {
+              handleUpdateQty(quantityEditorItem.product.id, quantity);
+            }
+            setQuantityEditorProductId(null);
+          }}
+        />
+      )}
       {paymentPurchase && <PurchasePaymentModal key={paymentPurchase.id}
         purchase={purchases.find(item => item.id === paymentPurchase.id) || paymentPurchase}
         accounts={paymentAccounts} currency={currency} onSave={onAddPayment}
