@@ -1508,6 +1508,48 @@ export function addTenantPurchasePayment(
   return task;
 }
 
+export type PurchaseStoreTransferResult = {
+  status: 'transferred' | 'already_transferred';
+  purchase: Purchase;
+  products: Product[];
+  branchStocks: BranchStock[];
+};
+
+/** Atomic server-derived movement. Never fall back to stale absolute stock saves. */
+export function sendTenantPurchaseToShop(tenantId: string, purchaseId: string): Promise<PurchaseStoreTransferResult> {
+  const previous = workspaceSaveQueue.get(tenantId) || Promise.resolve(true);
+  const task = previous.catch(() => false).then(async () => {
+    if (!tenantId || !purchaseId || !canWriteBusinessDataOnline()) throw new Error('Connect to the internet to send stock to Shop.');
+    const client = await getConfiguredClient();
+    if (!client) throw new Error('Stock service is unavailable. Please reconnect.');
+    const result = await client.rpc('send_current_branch_purchase_to_shop', { p_purchase_id: purchaseId });
+    if (result.error) {
+      if (['23514','P0002','42501'].includes(String(result.error.code))) throw new Error(result.error.message || 'No items were moved.');
+      throw new Error('Transfer was not confirmed. Retry safely; the same order cannot be sent twice.');
+    }
+    const data = result.data as PurchaseStoreTransferResult | undefined;
+    if (!data || !['transferred','already_transferred'].includes(data.status)
+      || data.purchase?.id !== purchaseId || data.purchase.destination !== 'shop' || !data.purchase.storeToShopTransferredAt
+      || !Array.isArray(data.products) || !Array.isArray(data.branchStocks)) {
+      throw new Error('Transfer was not confirmed. Retry safely; the same order cannot be sent twice.');
+    }
+    const base = readCachedWorkspace(tenantId) || emptyWorkspace();
+    cacheWorkspace(tenantId, {
+      ...base,
+      purchases: mergeRecordsById([data.purchase], base.purchases),
+      products: mergeRecordsById(data.products, base.products),
+      branchStocks: mergeRecordsById(data.branchStocks, base.branchStocks || []),
+    });
+    return data;
+  });
+  const queued = task.then(() => true, () => false);
+  workspaceSaveQueue.set(tenantId, queued);
+  void queued.finally(() => {
+    if (workspaceSaveQueue.get(tenantId) === queued) workspaceSaveQueue.delete(tenantId);
+  });
+  return task;
+}
+
 // Same narrow-save pattern, for Purchases. handleAddPurchase and
 // handleDeletePurchase both adjust `products` (stock received/reversed)
 // and `branchStocks` in the same save that adds/removes the purchase;

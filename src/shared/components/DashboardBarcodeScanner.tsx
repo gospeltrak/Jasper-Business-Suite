@@ -37,6 +37,8 @@ interface DashboardBarcodeScannerProps {
    * overlay -- used by the POS screen so the real cart stays visible right
    * next to/below the scanner instead of being hidden behind a dialog. */
   inline?: boolean;
+  /** Shorter inline camera panel for screens where the cart needs more room. */
+  compact?: boolean;
 }
 
 export default function DashboardBarcodeScanner({
@@ -44,7 +46,8 @@ export default function DashboardBarcodeScanner({
   onClose,
   products,
   onScanSuccess,
-  inline = false
+  inline = false,
+  compact = false
 }: DashboardBarcodeScannerProps) {
   const { lang } = useTranslation();
   const [useBeep] = useState(true);
@@ -279,7 +282,7 @@ export default function DashboardBarcodeScanner({
              shaded-overlay decoding guide (see qrbox in startCamera); it stays
              empty/clear so the live camera feed shows through while it
              works, and turns into the error panel below only on failure. */}
-          <div className={`relative w-full ${inline ? 'h-64 sm:h-72 lg:h-80' : 'h-40'} bg-slate-950 rounded-2xl overflow-hidden flex items-center justify-center`}>
+          <div className={`relative w-full ${inline ? (compact ? 'h-40 sm:h-48 lg:h-52' : 'h-64 sm:h-72 lg:h-80') : 'h-40'} bg-slate-950 rounded-2xl overflow-hidden flex items-center justify-center`}>
             <button
               onClick={onClose}
               aria-label={lang === 'sw' ? 'Funga skana' : 'Close scanner'}

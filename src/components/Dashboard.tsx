@@ -53,7 +53,7 @@ import DuressDashboard from '../shared/components/DuressDashboard';
 
 import { savePendingSaleOffline } from '../shared/utils/offlineDb';
 import { createCleanTenantSettings, isDemoTenant } from '../shared/utils/tenantIsolation';
-import { addTenantPurchasePayment, cancelTenantSaleAtomically, flushPendingTenantWorkspace, hasPendingTenantWorkspaceSave, loadTenantProductFresh, loadTenantWorkspace, loadTenantWorkspaceCore, markTenantProductsUpdated, readCachedWorkspace, reloadTenantWorkspace, saveTenantDeliveriesOnly, saveTenantExpensesOnly, saveTenantProductsOnly, saveTenantPurchasesOnly, saveTenantSalesOnly, saveTenantSettings, scheduleTenantWorkspaceSave, subscribeToTenantBusinessType, subscribeToTenantWorkspace, TenantWorkspace, waitForTenantWorkspaceLoad, workspaceHasBusinessData } from '../shared/utils/tenantWorkspace';
+import { addTenantPurchasePayment, sendTenantPurchaseToShop, cancelTenantSaleAtomically, flushPendingTenantWorkspace, hasPendingTenantWorkspaceSave, loadTenantProductFresh, loadTenantWorkspace, loadTenantWorkspaceCore, markTenantProductsUpdated, readCachedWorkspace, reloadTenantWorkspace, saveTenantDeliveriesOnly, saveTenantExpensesOnly, saveTenantProductsOnly, saveTenantPurchasesOnly, saveTenantSalesOnly, saveTenantSettings, scheduleTenantWorkspaceSave, subscribeToTenantBusinessType, subscribeToTenantWorkspace, TenantWorkspace, waitForTenantWorkspaceLoad, workspaceHasBusinessData } from '../shared/utils/tenantWorkspace';
 import { safeSetJsonItem, safeSetTenantMapItem } from '../shared/utils/dataSafety';
 import { findPaymentChannel, getDebtCollectionPaymentChannels, getTreasuryPaymentMethods, reconcilePaymentChannels } from '../shared/utils/paymentAccounts';
 import { markLocalProductTombstones, mergeProductTombstones, mergeProductsForSync, readLocalProductTombstones, stampProductsForSync, writeLocalProductTombstones } from '../modules/products/utils/productSync';
@@ -3203,6 +3203,32 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
     return purchase;
   };
 
+  const canSendPurchaseToShop = activeBranchSelection.activeScope === 'branch'
+    && Boolean(currentPermissions?.purchases?.write && currentPermissions?.products?.write);
+
+  const handleSendPurchaseToShop = async (purchaseId: string): Promise<Purchase> => {
+    if (!canSendPurchaseToShop) throw new Error('Select the purchase branch and check Purchases and Products write permissions.');
+    if (blockOfflineBusinessWrite('purchase stock transfer')) throw new Error('Connect to the internet to send stock to Shop.');
+    const tenantId = activeTenant.id;
+    const result = await sendTenantPurchaseToShop(tenantId, purchaseId);
+    localWorkspaceChangedAtRef.current = Date.now();
+    cloudWorkspaceLoadedRef.current = true;
+    skipNextWorkspaceSaveRef.current = true;
+    // The server committed the purchase and touched SKUs together. Apply only
+    // its authoritative result, never trigger another workspace save.
+    const replace = <T extends { id: string }>(current: T[], incoming: T[]) => {
+      const byId = new Map(incoming.map(item => [item.id, item]));
+      const existingIds = new Set(current.map(item => item.id));
+      return [...current.map(item => byId.get(item.id) || item),
+        ...incoming.filter(item => !existingIds.has(item.id))];
+    };
+    setPurchasesMap(prev => ({ ...prev, [tenantId]: replace(prev[tenantId] || [], [result.purchase]) }));
+    setProductsMap(prev => ({ ...prev, [tenantId]: replace(prev[tenantId] || [], result.products) }));
+    setBranchStocksMap(prev => ({ ...prev, [tenantId]: replace(prev[tenantId] || [], result.branchStocks) }));
+    addToast('Purchase sent to Shop.', 'success');
+    return result.purchase;
+  };
+
   const handleUpdatePurchases = async (nextPurchases: Purchase[], updatedProducts?: Product[]): Promise<boolean> => {
     if (blockOfflineBusinessWrite('purchase update')) return false;
     localWorkspaceChangedAtRef.current = Date.now();
@@ -4407,6 +4433,8 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
               purchases={activePurchases}
               onAddPurchase={handleAddPurchase}
               onAddPayment={handleAddPurchasePayment}
+              canSendToShop={canSendPurchaseToShop}
+              onSendToShop={handleSendPurchaseToShop}
               onUpdatePurchases={handleUpdatePurchases}
               onDeletePurchase={handleDeletePurchase}
               systemSettings={systemSettings}

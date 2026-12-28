@@ -4,6 +4,7 @@ import { Product, Supplier, Purchase, PurchaseItem, Tenant, SystemSettings, Paym
 import { getMaskedAccountReference } from '../../shared/utils/paymentAccounts';
 import PurchasePaymentModal, { type AddPurchasePayment } from './PurchasePaymentModal';
 import PurchaseQuantityModal from './PurchaseQuantityModal';
+import PurchaseStoreTransferModal from './PurchaseStoreTransferModal';
 import ModernSelect from '../../shared/components/ModernSelect';
 import CachedImage from '../../shared/components/CachedImage';
 import { addBatchToProduct, createInventoryBatch, reversePurchaseInventory } from '../../shared/utils/inventoryCosting';
@@ -36,6 +37,8 @@ interface DashboardPurchasesProps {
   purchases: Purchase[];
   onAddPurchase: (purchase: Purchase, updatedProducts?: Product[]) => void | boolean | Promise<void | boolean>;
   onAddPayment: AddPurchasePayment;
+  canSendToShop: boolean;
+  onSendToShop: (purchaseId: string) => Promise<Purchase>;
   onUpdatePurchases: (purchases: Purchase[], updatedProducts?: Product[]) => Promise<boolean> | boolean;
   onDeletePurchase: (purchaseId: string) => void | boolean | Promise<void | boolean>;
   systemSettings: SystemSettings;
@@ -89,7 +92,7 @@ function ViewPurchaseModal({ pc, currency, products, onClose }: {
             <span>Read-Only Purchase Record</span>
           </div>
           <span className="bg-slate-200 text-slate-600 px-2 py-0.5 rounded text-[9px] uppercase font-mono tracking-wider font-extrabold shrink-0 ml-2">
-            {pc.destination === 'shop' ? 'Shop' : 'Store'}
+            {pc.storeToShopTransferredAt ? 'Sent to Shop' : pc.destination === 'shop' ? 'Shop' : 'Store'}
           </span>
         </div>
 
@@ -478,6 +481,8 @@ export default function DashboardPurchases({
   purchases,
   onAddPurchase,
   onAddPayment,
+  canSendToShop,
+  onSendToShop,
   onUpdatePurchases,
   onDeletePurchase,
   systemSettings,
@@ -569,6 +574,9 @@ export default function DashboardPurchases({
   const [deletePurchaseId, setDeletePurchaseId] = useState<string | null>(null);
   const [paymentPurchase, setPaymentPurchase] = useState<Purchase | null>(null);
   const [mobilePurchaseMenu, setMobilePurchaseMenu] = useState<Purchase | null>(null);
+  const [sendToShopPurchase, setSendToShopPurchase] = useState<Purchase | null>(null);
+  const maySendToShop = (purchase: Purchase) => canSendToShop && purchase.destination === 'store'
+    && purchase.deliveryStatus === 'Full order delivered' && !purchase.storeToShopTransferredAt;
 
   const openEditPurchase = (purchase: Purchase) => {
     setEditPurchaseError('');
@@ -1421,7 +1429,7 @@ export default function DashboardPurchases({
                               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-lg"
                                 style={{background: pc.destination === 'shop' ? '#eff6ff' : '#fef3c7', color: pc.destination === 'shop' ? '#1d4ed8' : '#d97706'}}>
                                 {pc.destination === 'shop' ? <Store className="w-3 h-3" /> : <Archive className="w-3 h-3" />}
-                                {pc.destination === 'shop' ? 'Shop' : 'Store'}
+                                {pc.storeToShopTransferredAt ? 'Sent to Shop' : pc.destination === 'shop' ? 'Shop' : 'Store'}
                               </span>
                             </td>
                             {/* Total */}
@@ -1473,6 +1481,10 @@ export default function DashboardPurchases({
                                       {pc.totalAmount > pc.amountPaid && <button onClick={() => { setOpenMenuId(null); setPaymentPurchase(pc); }}
                                         className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50">
                                         <DollarSign className="w-3.5 h-3.5 shrink-0" /> Add Payment
+                                      </button>}
+                                      {maySendToShop(pc) && <button type="button" onClick={() => { setOpenMenuId(null); setSendToShopPurchase(pc); }}
+                                        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50">
+                                        <Store className="w-3.5 h-3.5 shrink-0" /> Send to Shop
                                       </button>}
                                       <button onClick={() => { setOpenMenuId(null); openEditPurchase(pc); }}
                                         className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">
@@ -1576,7 +1588,7 @@ export default function DashboardPurchases({
                                 {isDelivered ? '📦 Delivered' : isPartial ? '⚡ Partial' : '⏳ Pending'}
                               </span>
                             </div>
-                            <span className="text-[9px] text-slate-300 font-medium">Tap ›</span>
+                            <span className={pc.storeToShopTransferredAt ? "text-[10px] text-emerald-600 font-bold" : "text-[9px] text-slate-300 font-medium"}>{pc.storeToShopTransferredAt ? 'Sent to Shop' : 'Tap ›'}</span>
                           </div>
                         </div>
                       </div>
@@ -1644,6 +1656,12 @@ export default function DashboardPurchases({
                             onClick={() => { setPaymentPurchase(mobilePurchaseMenu); setMobilePurchaseMenu(null); }}
                             className="w-full h-14 flex items-center gap-4 px-4 rounded-2xl text-left text-emerald-700 border border-emerald-100 bg-emerald-50">
                             <DollarSign className="w-5 h-5" /> <span className="text-sm font-bold">Add Payment</span>
+                          </button>}
+
+                          {maySendToShop(mobilePurchaseMenu) && <button type="button"
+                            onClick={() => { setSendToShopPurchase(mobilePurchaseMenu); setMobilePurchaseMenu(null); }}
+                            className="w-full h-14 flex items-center gap-4 px-4 rounded-2xl text-left text-emerald-700 border border-emerald-100 bg-emerald-50">
+                            <Store className="w-5 h-5" /> <span className="text-sm font-bold">Send to Shop</span>
                           </button>}
 
                           {/* Edit */}
@@ -1818,6 +1836,7 @@ export default function DashboardPurchases({
                         products={products.filter(p => !p.isVariationParent)}
                         onScanSuccess={handlePurchaseScan}
                         inline
+                        compact
                       />
                       {purchaseScanFeedback && (
                         <p role="status" className={`text-xs font-semibold break-words ${purchaseScanFeedback.type === 'success' ? 'text-emerald-700' : 'text-red-600'}`}>
@@ -2113,6 +2132,10 @@ export default function DashboardPurchases({
       </div>
 
       {/* ── MODALS ── */}
+      {sendToShopPurchase && <PurchaseStoreTransferModal key={sendToShopPurchase.id}
+        purchase={sendToShopPurchase} onConfirm={() => onSendToShop(sendToShopPurchase.id)}
+        onClose={() => setSendToShopPurchase(null)}
+      />}
       {activeSubTab === 'till' && quantityEditorItem && (
         <PurchaseQuantityModal key={quantityEditorItem.product.id}
           productName={quantityEditorItem.product.name}

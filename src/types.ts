@@ -575,6 +575,10 @@ export interface Purchase {
   deliveryFee?: number;
   branchId?: string;
   treasuryJournalId?: string;
+  storeToShopTransferredAt?: string;
+  storeToShopTransferredBy?: string;
+  syncUpdatedAt?: string;
+  updatedAt?: string;
 }
 
 export interface DeliveryRider {

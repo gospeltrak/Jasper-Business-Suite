@@ -11,6 +11,7 @@ interface Props {
   products: Product[];
   onScanSuccess: (scannedText: string, product: Product | null) => void;
   inline?: boolean;
+  compact?: boolean;
 }
 
 export default function LazyDashboardBarcodeScanner(props: Props) {
