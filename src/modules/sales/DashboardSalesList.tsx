@@ -5137,33 +5137,22 @@ export default function DashboardSalesList({
                   ) : crossBranchSourcesError ? (
                     <p className="text-xs font-semibold text-rose-600">{crossBranchSourcesError}</p>
                   ) : (
-                    <div className="grid grid-cols-2 items-start gap-2">
-                      <div className="min-w-0">
-                        <label className="text-[10px] font-semibold text-slate-500 block mb-1">Document Brand</label>
-                        <p className="min-h-[36px] rounded-lg border border-slate-200 bg-white dark:bg-slate-900 px-2 py-2 text-xs font-semibold break-words">{crossBranchSources?.branches.find(branch => branch.id === newDocIssuingBranchId)?.businessName || getActiveBranchDisplayName(activeTenant, systemSettings, undefined, activeBranch)}</p>
+                    <div className="grid grid-cols-2 items-stretch gap-2">
+                      <div className="min-w-0 flex flex-col">
+                        <label className="text-[10px] font-semibold text-slate-500 flex items-end min-h-[2.5em] leading-tight mb-1">Document Brand</label>
+                        <p className="flex-1 flex items-center min-h-[36px] rounded-lg border border-slate-200 bg-white dark:bg-slate-900 px-2 py-2 text-xs font-semibold break-words">{crossBranchSources?.branches.find(branch => branch.id === newDocIssuingBranchId)?.businessName || getActiveBranchDisplayName(activeTenant, systemSettings, undefined, activeBranch)}</p>
                       </div>
-                      <div className="min-w-0">
-                        <label className="text-[10px] font-semibold text-slate-500 flex items-end min-h-[2.25em] sm:min-h-0 leading-tight mb-1">Issuing Branch</label>
-                        <select value={newDocIssuingBranchId} onChange={e => setNewDocIssuingBranchId(e.target.value)}
-                          disabled={editingDocumentIsCrossBranch}
-                          className="block w-full min-w-0 bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-lg px-2 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 disabled:opacity-60">
-                          {(crossBranchSources?.branches || []).map(branch => (
-                            <option translate="no" key={branch.id} value={branch.id}>{branch.businessName || branch.branchName}</option>
-                          ))}
-                        </select>
-                        {editingDocumentIsCrossBranch && (
-                          <p className="text-[10px] text-slate-400 mt-1">The branding branch cannot be changed after creation.</p>
-                        )}
-                      </div>
-                      <div className="col-span-2 min-w-0">
-                        <label className="text-[10px] font-semibold text-slate-500 flex items-end min-h-[2.25em] sm:min-h-0 leading-tight mb-1">Product source branch</label>
-                        <select value={docWizardSourceBranchId}
+                      <div className="min-w-0 flex flex-col">
+                        <label htmlFor="document-product-source-branch" className="text-[10px] font-semibold text-slate-500 flex items-end min-h-[2.5em] leading-tight mb-1">Product Source Branch</label>
+                        <select id="document-product-source-branch" value={docWizardSourceBranchId}
                           onChange={e => {
                             setDocWizardSourceBranchId(e.target.value);
                             setDocWizardSelectedProductId('');
                             setDocWizardProductSearchQuery('');
+                            setDocumentScannerOpen(false);
+                            setDocumentScanFeedback('');
                           }}
-                          className="block w-full min-w-0 bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-lg px-2 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                          className="block flex-1 w-full min-w-0 min-h-[36px] bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-lg px-2 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100">
                           {(crossBranchSources?.branches || []).map(branch => (
                             <option translate="no" key={branch.id} value={branch.id}>{branch.branchName}</option>
                           ))}
@@ -5175,23 +5164,23 @@ export default function DashboardSalesList({
               )}
 
               {(!canUseCrossBranchDocuments || !!crossBranchSourcesError) && (
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">Document Brand</label>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold break-words">{getActiveBranchDisplayName(activeTenant, systemSettings, undefined, activeBranch)}</div></div>
-                  <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">Issuing Branch</label>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold break-words">{activeBranch?.branchName || getActiveBranchDisplayName(activeTenant, systemSettings, undefined, activeBranch)}</div></div>
+                <div className="grid grid-cols-2 gap-2 items-stretch">
+                  <div className="min-w-0 flex flex-col"><label className="text-[10px] font-bold text-slate-500 flex items-end min-h-[2.5em] leading-tight mb-1">Document Brand</label>
+                    <div className="flex-1 flex items-center min-h-[36px] rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold break-words">{getActiveBranchDisplayName(activeTenant, systemSettings, undefined, activeBranch)}</div></div>
+                  <div className="min-w-0 flex flex-col"><label className="text-[10px] font-bold text-slate-500 flex items-end min-h-[2.5em] leading-tight mb-1">Product Source Branch</label>
+                    <div className="flex-1 flex items-center min-h-[36px] rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold break-words">{activeBranch?.branchName || getActiveBranchDisplayName(activeTenant, systemSettings, undefined, activeBranch)}</div></div>
                 </div>
               )}
               {/* Client details */}
               <div className="space-y-1">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Client Details</p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 items-end">
                   <div className="relative min-w-0 col-span-2 sm:col-span-1" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCustomerPickerOpen(false); }}>
-                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Customer (search or type)</label>
-                    <input type="text" placeholder="e.g. Lipa Traders Ltd" value={newDocCustomerName}
+                    <label htmlFor="document-customer-name" className="text-[10px] font-bold text-slate-500 block mb-0.5">Customer (search or type)</label>
+                    <input id="document-customer-name" type="text" placeholder="e.g. Lipa Traders Ltd" value={newDocCustomerName}
                       onFocus={() => setCustomerPickerOpen(true)}
                       onChange={e => { const name = e.target.value; if (selectedCustomerNameRef.current && name.trim() !== selectedCustomerNameRef.current.trim()) { selectedCustomerNameRef.current = ''; setNewDocCustomerPhone(''); setNewDocCustomerAddress(''); setNewDocCustomerTin(''); setNewDocCustomerVrn(''); } setNewDocCustomerName(name); setCustomerPickerOpen(true); }}
-                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20" />
+                      className="block w-full h-[38px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-sm leading-tight text-slate-800 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20" />
                     {customerPickerOpen && (
                       <div className="absolute z-20 top-full mt-1 inset-x-0 max-h-44 overflow-y-auto rounded-xl border bg-white dark:bg-slate-900 shadow-lg">
                         {customerOptions.filter(customer => !newDocCustomerName.trim() || (customer.name + ' ' + customer.phone + ' ' + customer.tin).toLowerCase().includes(newDocCustomerName.trim().toLowerCase())).slice(0, 12).map(customer => (
@@ -5204,21 +5193,21 @@ export default function DashboardSalesList({
                     )}
                   </div>
                   <div className="min-w-0 col-span-2 sm:col-span-1">
-                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Phone</label>
-                    <input type="text" placeholder="+255 7XX…" value={newDocCustomerPhone}
+                    <label htmlFor="document-customer-phone" className="text-[10px] font-bold text-slate-500 block mb-0.5">Phone</label>
+                    <input id="document-customer-phone" type="text" placeholder="+255 7XX…" value={newDocCustomerPhone}
                       onChange={e => setNewDocCustomerPhone(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20" />
+                      className="block w-full h-[38px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-sm leading-tight text-slate-800 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20" />
                   </div>
-                  <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">TIN (optional)</label>
-                    <input type="text" value={newDocCustomerTin} onChange={e => setNewDocCustomerTin(e.target.value)} maxLength={80} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" /></div>
-                  <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">VRN (optional)</label>
-                    <input type="text" value={newDocCustomerVrn} onChange={e => setNewDocCustomerVrn(e.target.value)} maxLength={80} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" /></div>
+                  <div className="min-w-0"><label htmlFor="document-customer-tin" className="text-[10px] font-bold text-slate-500 block mb-0.5">TIN (optional)</label>
+                    <input id="document-customer-tin" type="text" value={newDocCustomerTin} onChange={e => setNewDocCustomerTin(e.target.value)} maxLength={80} className="block w-full h-[38px] bg-slate-50 dark:bg-slate-800 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm leading-tight focus:outline-none focus:border-emerald-500" /></div>
+                  <div className="min-w-0"><label htmlFor="document-customer-vrn" className="text-[10px] font-bold text-slate-500 block mb-0.5">VRN (optional)</label>
+                    <input id="document-customer-vrn" type="text" value={newDocCustomerVrn} onChange={e => setNewDocCustomerVrn(e.target.value)} maxLength={80} className="block w-full h-[38px] bg-slate-50 dark:bg-slate-800 border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm leading-tight focus:outline-none focus:border-emerald-500" /></div>
                   <div className="col-span-2 min-w-0">
-                  <label className="text-[10px] font-bold text-slate-500 block mb-1">Customer Address</label>
-                  <textarea placeholder="e.g. P.O. Box 1234, Kariakoo, Dar es Salaam, Tanzania" value={newDocCustomerAddress}
+                  <label htmlFor="document-customer-address" className="text-[10px] font-bold text-slate-500 block mb-0.5">Customer Address</label>
+                  <textarea id="document-customer-address" placeholder="e.g. P.O. Box 1234, Dar es Salaam" value={newDocCustomerAddress}
                     onChange={e => setNewDocCustomerAddress(e.target.value)}
                     rows={2}
-                    className="w-full min-h-[64px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 resize-none leading-relaxed" />
+                    className="block w-full min-h-[52px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-sm leading-tight text-slate-800 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 resize-none" />
                   </div>
                 </div>
               </div>
@@ -5275,9 +5264,6 @@ export default function DashboardSalesList({
                             </button>
                             <span className="text-[10px] text-slate-400 font-mono">× {currency}{item.price}</span>
                           </div>
-                          {item.sourceBranchName && (
-                            <p className="text-[9px] text-indigo-500 font-semibold mt-0.5">Internal source: {item.sourceBranchName}</p>
-                          )}
                         </div>
                         <p className="text-[14px] font-black text-slate-800 dark:text-slate-100 font-mono shrink-0">
                           {currency}{Math.round(item.qty * item.price).toLocaleString()}
@@ -5305,20 +5291,20 @@ export default function DashboardSalesList({
                 <div className="grid grid-cols-2 gap-2 items-end">
                   <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">Date</label>
                     <input type="date" aria-label="Issue date" value={newDocDate} onChange={e => setNewDocDate(e.target.value)}
-                      className="w-full min-w-0 min-h-11 rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs focus:outline-none focus:border-emerald-500" />
+                      className="w-full min-w-0 h-11 rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs focus:outline-none focus:border-emerald-500" />
                   </div>
                   <button type="button" role="switch" aria-label="Include VAT" aria-checked={newDocHasVat} onClick={() => setNewDocHasVat(!newDocHasVat)}
-                    className="min-h-11 flex justify-between items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs font-semibold">
+                    className="h-11 flex justify-between items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs font-semibold">
                     <span>VAT {Math.round(newDocTaxRate * 100)}%</span><span className={'relative shrink-0 w-9 h-5 rounded-full ' + (newDocHasVat ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-600')}><span className={'absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ' + (newDocHasVat ? 'translate-x-4' : '')} /></span>
                   </button>
                   <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">Discount (optional)</label>
-                    <div className="flex rounded-xl overflow-hidden border border-slate-200 bg-slate-50 dark:bg-slate-800">
-                      <select aria-label="Discount type" value={newDocDiscountType} onChange={e => setNewDocDiscountType(e.target.value as 'percent' | 'cash')} className="min-h-11 shrink-0 max-w-[48%] bg-transparent px-1.5 text-xs font-semibold border-r border-slate-200"><option value="percent">%</option><option value="cash">{currency}</option></select>
+                    <div className="flex h-11 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 dark:bg-slate-800">
+                      <select aria-label="Discount type" value={newDocDiscountType} onChange={e => setNewDocDiscountType(e.target.value as 'percent' | 'cash')} className="h-full shrink-0 max-w-[48%] bg-transparent px-1.5 text-xs font-semibold border-r border-slate-200"><option value="percent">%</option><option value="cash">{currency}</option></select>
                       <input data-testid="document-order-discount" aria-label="Discount" type="number" min="0" max={newDocDiscountType === 'percent' ? 100 : newDocSubtotal} inputMode="decimal" placeholder="0" value={newDocDiscountValue || ''} onChange={e => setNewDocDiscountValue(Math.max(0, Number(e.target.value) || 0))} className="min-w-0 w-full bg-transparent px-2 text-xs font-semibold outline-none" />
                     </div>
                   </div>
                   <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">Delivery ({currency})</label>
-                    <input type="number" min="0" step="any" inputMode="decimal" placeholder="Optional · 0" aria-label="Optional delivery fee" value={newDocDeliveryCost || ''} onChange={e => setNewDocDeliveryCost(e.target.value.trim() === '' ? 0 : Math.max(0, Number(e.target.value) || 0))} className="w-full min-h-11 rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs focus:outline-none focus:border-emerald-500" />
+                    <input type="number" min="0" step="any" inputMode="decimal" placeholder="Optional · 0" aria-label="Optional delivery fee" value={newDocDeliveryCost || ''} onChange={e => setNewDocDeliveryCost(e.target.value.trim() === '' ? 0 : Math.max(0, Number(e.target.value) || 0))} className="w-full h-11 rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs focus:outline-none focus:border-emerald-500" />
                   </div>
                 </div>
               </div>
@@ -5329,22 +5315,22 @@ export default function DashboardSalesList({
                   <p className="text-[10px] font-black text-slate-500 dark:text-slate-300 uppercase tracking-widest">Payment Details</p>
                   <span className="text-[9px] text-indigo-400">Optional</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2 items-end">
                   <div className="min-w-0">
                     <label className="text-[10px] font-bold text-slate-500 block mb-1">Payment Method / Provider</label>
-                    <input type="text" maxLength={120} value={newDocPaymentMethod} onChange={e => setNewDocPaymentMethod(e.target.value)} placeholder="e.g. CRDB, M-Pesa" className="w-full min-h-[42px] bg-white dark:bg-slate-900 border border-slate-200 rounded-xl px-3 text-xs focus:outline-none focus:border-emerald-500" />
+                    <input type="text" maxLength={120} value={newDocPaymentMethod} onChange={e => setNewDocPaymentMethod(e.target.value)} placeholder="e.g. CRDB, M-Pesa" className="block w-full h-[42px] bg-white dark:bg-slate-900 border border-slate-200 rounded-xl px-3 text-xs focus:outline-none focus:border-emerald-500" />
                   </div>
                   <div className="min-w-0">
                     <label className="text-[10px] font-bold text-slate-500 block mb-1">Account Number</label>
                     <input type="text" value={newDocPaymentAccountNumber}
                       onChange={e => setNewDocPaymentAccountNumber(e.target.value)} placeholder="Account / Till number"
-                      className="w-full min-h-[42px] bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900 rounded-xl px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500 font-mono" />
+                      className="block w-full h-[42px] bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900 rounded-xl px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500 font-mono" />
                   </div>
                   <div className="min-w-0">
                     <label className="text-[10px] font-bold text-slate-500 block mb-1">Account Name</label>
                     <input type="text" value={newDocPaymentAccountName}
                       onChange={e => setNewDocPaymentAccountName(e.target.value)} placeholder="Account holder name"
-                      className="w-full min-h-[42px] bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900 rounded-xl px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500" />
+                      className="block w-full h-[42px] bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900 rounded-xl px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500" />
                   </div>
 
                 </div>
