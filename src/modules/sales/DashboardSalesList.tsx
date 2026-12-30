@@ -1315,7 +1315,8 @@ export default function DashboardSalesList({
   };
 
   const addDocumentProduct = (found: Product, quantity: number) => {
-    if (found.isVariationParent || !Number.isFinite(quantity) || quantity <= 0) return;
+    if (!found || found.isVariationParent) return;
+    if (!Number.isFinite(quantity) || quantity <= 0) return;
     const sourceBranchId = effectiveUseCrossBranch ? docWizardSourceBranchId : undefined;
     const source = crossBranchSources?.products.find(product =>
       product.branchId === docWizardSourceBranchId && product.productId === found.id);
