@@ -840,6 +840,8 @@ export interface SalesDocument {
   customerName: string;
   customerPhone?: string;
   customerAddress?: string;
+  customerTin?: string;
+  customerVrn?: string;
   notes?: string;
   timestamp: string; // Issue Date
   tenantId: string;

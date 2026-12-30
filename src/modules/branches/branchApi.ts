@@ -185,6 +185,8 @@ export interface CrossBranchCommercialDocumentInput {
   customerName: string;
   customerPhone?: string;
   customerAddress?: string;
+  customerTin?: string;
+  customerVrn?: string;
   issueDate: string;
   currency: string;
   discountAmount: number;
@@ -282,6 +284,8 @@ export interface CrossBranchCommercialDocumentUpdateInput {
   customerName: string;
   customerPhone?: string;
   customerAddress?: string;
+  customerTin?: string;
+  customerVrn?: string;
   issueDate: string;
   discountAmount: number;
   taxAmount: number;

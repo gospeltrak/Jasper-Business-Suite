@@ -22,10 +22,10 @@ test('zero delivery is optional for both invoices and quotes; VAT and discounts 
   }
 });
 
-test('Cash and Credit are offered without a linked bank or mobile money account',()=>{
-  assert.match(sales,/new Set\(\['Cash', 'Credit', \.\.\.enabled\]\)/);
-  assert.match(sales,/\['cash', 'credit'\]\.includes\(method\.trim\(\)\.toLowerCase\(\)\)/);
-  assert.match(sales,/paymentAmount: newDocPaymentMethod\.toLowerCase\(\) === 'credit' \? 0 : newDocGrandTotal/);
+test('Manual payment instructions are optional; Cash and Credit need no linked account',()=>{
+  assert.match(sales,/value=\{newDocPaymentMethod\} onChange=\{e => setNewDocPaymentMethod\(e.target.value\)\}/);
+  assert.match(sales,/\['cash','credit'\]\.includes\(newDocPaymentMethod\.trim\(\)\.toLowerCase\(\)\)/);
+  assert.match(sales,/paymentAmount: !newDocPaymentMethod\.trim\(\) \|\| newDocPaymentMethod\.trim\(\)\.toLowerCase\(\) === 'credit' \? 0 : newDocGrandTotal/);
   assert.match(sales,/aria-label="Optional delivery fee"/);
   assert.match(sales,/deliveryAmount: Number\(newDocDeliveryCost\) \|\| 0/);
 });

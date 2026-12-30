@@ -13,6 +13,11 @@ import { canWriteBusinessDataOnline } from '../../shared/utils/onlineOnly';
 import { formatLocalDate, localDateToIso, timestampToLocalDate } from '../../shared/utils/localDate';
 import { Search, Calendar, FileText, Printer, CheckCircle2, Clock, User, Users, ArrowRight, TrendingUp, X, CreditCard, Edit, Trash2, Plus, Check, Building, Coins, MessageSquare, Download, Eye, Lock, Receipt, MoreVertical, AlertCircle, ChevronRight, PlusCircle, Pencil, ZoomIn, ZoomOut, ChevronLeft, RefreshCw, Minus } from "lucide-react";
 import { downloadPdfFromElement, shareElementPdfToWhatsApp } from '../../shared/utils/pdfShare';
+import PurchaseQuantityModal from '../purchases/PurchaseQuantityModal';
+import LazyDashboardBarcodeScanner from '../../shared/components/LazyDashboardBarcodeScanner';
+import { findBarcodeProduct } from '../../shared/utils/barcodeScan';
+import { documentCustomerOptions, type DocumentCustomer } from './utils/documentCustomers';
+import { ScanBarcode } from 'lucide-react';
 import CachedImage from '../../shared/components/CachedImage';
 import { getActiveBranchAddress, getActiveBranchDisplayName, getActiveBranchEmail, getActiveBranchLogo, getActiveBranchPhone } from '../../shared/utils/businessBranding';
 import type { BranchSummary } from '../branches/branchTypes';
@@ -671,6 +676,20 @@ export default function DashboardSalesList({
   const [newDocCustomerName, setNewDocCustomerName] = useState('');
   const [newDocCustomerPhone, setNewDocCustomerPhone] = useState('');
   const [newDocCustomerAddress, setNewDocCustomerAddress] = useState('');
+  const [newDocCustomerTin, setNewDocCustomerTin] = useState('');
+  const [newDocCustomerVrn, setNewDocCustomerVrn] = useState('');
+  const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
+  const selectedCustomerNameRef = useRef('');
+  const customerOptions = React.useMemo(() => documentCustomerOptions(documents, activeTenant.id), [documents, activeTenant.id]);
+  const chooseDocumentCustomer = (customer: DocumentCustomer) => {
+    selectedCustomerNameRef.current = customer.name;
+    setNewDocCustomerName(customer.name);
+    setNewDocCustomerPhone(customer.phone);
+    setNewDocCustomerAddress(customer.address);
+    setNewDocCustomerTin(customer.tin);
+    setNewDocCustomerVrn(customer.vrn);
+    setCustomerPickerOpen(false);
+  };
   const [newDocDate, setNewDocDate] = useState(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -679,9 +698,9 @@ export default function DashboardSalesList({
   const [newDocDeliveryCost, setNewDocDeliveryCost] = useState(0);
   const [newDocDiscountValue, setNewDocDiscountValue] = useState(0);
   const [newDocDiscountType, setNewDocDiscountType] = useState<'percent' | 'cash'>('percent');
-  const [newDocPaymentMethod, setNewDocPaymentMethod] = useState(() => getPaymentModeName(systemSettings?.business?.paymentModes?.[0] || 'Cash'));
-  const [newDocPaymentAccountNumber, setNewDocPaymentAccountNumber] = useState(() => systemSettings?.invoiceSettings?.accountNumber || '');
-  const [newDocPaymentAccountName, setNewDocPaymentAccountName] = useState(() => systemSettings?.invoiceSettings?.accountName || '');
+  const [newDocPaymentMethod, setNewDocPaymentMethod] = useState('');
+  const [newDocPaymentAccountNumber, setNewDocPaymentAccountNumber] = useState('');
+  const [newDocPaymentAccountName, setNewDocPaymentAccountName] = useState('');
   const [newDocHasVat, setNewDocHasVat] = useState(() => !!systemSettings?.invoiceSettings?.hasVatByDefault);
   const [crossBranchSources, setCrossBranchSources] = useState<CrossBranchDocumentSources | null>(null);
   const [crossBranchSourcesLoading, setCrossBranchSourcesLoading] = useState(false);
@@ -702,24 +721,6 @@ export default function DashboardSalesList({
     title: string;
     message: string;
   } | null>(null);
-  const documentPaymentMethods = React.useMemo(() => {
-    const configured = (systemSettings?.business?.paymentModes || [])
-      .map(getPaymentModeName)
-      .filter(Boolean);
-    const channels = systemSettings?.paymentChannels || [];
-    const enabled = configured.filter(method => {
-      const matchingChannels = channels.filter(channel =>
-        String(channel.paymentMethod || channel.name || '').trim().toLowerCase() === method.toLowerCase()
-      );
-      return matchingChannels.length === 0 || matchingChannels.some(channel =>
-        channel.status !== 'inactive' && channel.status !== 'archived'
-      );
-    });
-    // A quote/invoice states an intended payment method. It is not a POS
-    // settlement: Cash and Credit must work without a configured bank/till
-    // channel. Preserve additional enabled tenant methods (Mpesa, Mixx, etc).
-    return [...new Set(['Cash', 'Credit', ...enabled])];
-  }, [systemSettings?.business?.paymentModes, systemSettings?.paymentChannels]);
   // The debts form must use the same resolved account identities as
   // Money & Bank. Configured modes (e.g. Mpesa) do not always exist yet in
   // systemSettings.paymentChannels until Money & Bank has been opened.
@@ -733,18 +734,6 @@ export default function DashboardSalesList({
     () => [...new Set(debtCollectionChannels.map(channel => channel.paymentMethod || '').filter(Boolean))],
     [debtCollectionChannels],
   );
-  const getDocumentPaymentAccount = React.useCallback((method: string) => {
-    // Neither physical cash nor credit requires a mobile-money account.
-    if (['cash', 'credit'].includes(method.trim().toLowerCase())) {
-      return { accountNumber: '', accountName: '' };
-    }
-    const channel = findPaymentChannel(systemSettings?.paymentChannels || [], method);
-    return {
-      accountNumber: channel?.accountNumber || systemSettings?.invoiceSettings?.accountNumber || '',
-      accountName: systemSettings?.invoiceSettings?.accountName || channel?.name || channel?.provider || '',
-    };
-  }, [systemSettings?.invoiceSettings?.accountName, systemSettings?.invoiceSettings?.accountNumber, systemSettings?.paymentChannels]);
-
   useEffect(() => {
     if (!conversionNotice) return;
     const timeout = window.setTimeout(() => setConversionNotice(null), 9000);
@@ -765,10 +754,9 @@ export default function DashboardSalesList({
         setNewDocDeliveryCost(0);
         setNewDocDiscountValue(0);
         setNewDocDiscountType('percent');
-        setNewDocPaymentMethod(documentPaymentMethods[0]);
-        const paymentAccount = getDocumentPaymentAccount(documentPaymentMethods[0]);
-        setNewDocPaymentAccountNumber(paymentAccount.accountNumber);
-        setNewDocPaymentAccountName(paymentAccount.accountName);
+        setNewDocPaymentMethod('');
+        setNewDocPaymentAccountNumber('');
+        setNewDocPaymentAccountName('');
       }
       if (canUseCrossBranchDocuments) {
         setCrossBranchSourcesLoading(true);
@@ -809,25 +797,7 @@ export default function DashboardSalesList({
           .finally(() => setCrossBranchSourcesLoading(false));
       }
     }
-  }, [showNewDocModal, canUseCrossBranchDocuments, documentPaymentMethods, getDocumentPaymentAccount, activeBranchId, editingDocumentId, editingDocumentIsCrossBranch]); // reset only when opening
-
-  useEffect(() => {
-    if (!documentPaymentMethods.includes(newDocPaymentMethod)) {
-      setNewDocPaymentMethod(documentPaymentMethods[0]);
-    }
-  }, [documentPaymentMethods, newDocPaymentMethod]);
-
-  useEffect(() => {
-    const paymentAccount = getDocumentPaymentAccount(newDocPaymentMethod);
-    setNewDocPaymentAccountNumber(paymentAccount.accountNumber);
-    setNewDocPaymentAccountName(paymentAccount.accountName);
-    // Only auto-fill when the tenant actually changes the Payment Mode
-    // selection -- depending on getDocumentPaymentAccount itself re-ran this
-    // on every keystroke in the Account Number/Name fields below (its
-    // identity changes on re-render even though nothing semantic changed),
-    // wiping out whatever the tenant had just typed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newDocPaymentMethod]);
+  }, [showNewDocModal, canUseCrossBranchDocuments, activeBranchId, editingDocumentId, editingDocumentIsCrossBranch]); // reset only when opening
 
   useEffect(() => {
     if (viewingDocument) {
@@ -841,7 +811,9 @@ export default function DashboardSalesList({
 
   // Wizard quick add product states
   const [docWizardSelectedProductId, setDocWizardSelectedProductId] = useState('');
-  const [docWizardSelectedQty, setDocWizardSelectedQty] = useState(1);
+  const [documentScannerOpen, setDocumentScannerOpen] = useState(false);
+  const [documentScanFeedback, setDocumentScanFeedback] = useState('');
+  const [documentQuantityEditor, setDocumentQuantityEditor] = useState<number | null>(null);
   const [docWizardProductSearchQuery, setDocWizardProductSearchQuery] = useState('');
   const documentPickerProducts = React.useMemo(() => {
     // Variation parents are catalogue groups, never document line items.
@@ -1342,11 +1314,52 @@ export default function DashboardSalesList({
     }, 600);
   };
 
+  const addDocumentProduct = (found: Product, quantity: number) => {
+    if (found.isVariationParent || !Number.isFinite(quantity) || quantity <= 0) return;
+    const sourceBranchId = effectiveUseCrossBranch ? docWizardSourceBranchId : undefined;
+    const source = crossBranchSources?.products.find(product =>
+      product.branchId === docWizardSourceBranchId && product.productId === found.id);
+    const sourceBranch = crossBranchSources?.branches.find(branch => branch.id === docWizardSourceBranchId);
+    setNewDocItems(prev => {
+      const existingIdx = prev.findIndex(item => item.productId === found.id && item.sourceBranchId === sourceBranchId);
+      return existingIdx >= 0
+        ? prev.map((item, index) => index === existingIdx ? { ...item, qty: toNumber(item.qty) + quantity } : item)
+        : [...prev, { productId: found.id, productName: found.name, qty: quantity,
+            price: source?.sellingPrice ?? found.sellingPrice, sourceBranchId,
+            sourceBranchName: effectiveUseCrossBranch ? sourceBranch?.branchName : undefined,
+            discount: 0, discountType: 'percent' }];
+    });
+    setDocWizardProductSearchQuery('');
+    setDocWizardSelectedProductId('');
+  };
+  const openDocumentProductQuantity = (product: Product) => {
+    setDocumentScannerOpen(false);
+    setDocumentScanFeedback('');
+    setDocWizardSelectedProductId(product.id);
+    setDocWizardProductSearchQuery('');
+  };
+  const handleDocumentScan = (code: string) => {
+    if (!showNewDocModal || documentMutationPending || docWizardSelectedProductId || documentQuantityEditor !== null) return;
+    const product = findBarcodeProduct(documentPickerProducts, code);
+    if (!product) { setDocumentScanFeedback('Product not found: ' + code); return; }
+    addDocumentProduct(product, 1);
+    setDocumentScanFeedback(product.name + ' added');
+  };
+
   const resetNewDocumentForm = () => {
     setNewDocItems([]);
+    selectedCustomerNameRef.current = '';
     setNewDocCustomerName('');
     setNewDocCustomerPhone('');
     setNewDocCustomerAddress('');
+    setNewDocCustomerTin('');
+    setNewDocCustomerVrn('');
+    setCustomerPickerOpen(false);
+    setDocWizardSelectedProductId('');
+    setDocWizardProductSearchQuery('');
+    setDocumentScannerOpen(false);
+    setDocumentScanFeedback('');
+    setDocumentQuantityEditor(null);
     setNewDocDiscountValue(0);
     setEditingDocumentId(null);
     setEditingDocumentIsCrossBranch(false);
@@ -1363,15 +1376,19 @@ export default function DashboardSalesList({
     setEditingDocumentId(doc.id);
     setEditingDocumentIsCrossBranch(!!doc.issuingBranchId);
     setNewDocType(doc.type === 'proforma invoice' ? 'proforma invoice' : 'price quote');
+    selectedCustomerNameRef.current = doc.customerName || '';
     setNewDocCustomerName(doc.customerName || '');
     setNewDocCustomerPhone(doc.customerPhone || '');
     setNewDocCustomerAddress(doc.customerAddress || '');
+    setNewDocCustomerTin(doc.customerTin || '');
+    setNewDocCustomerVrn(doc.customerVrn || '');
+    setCustomerPickerOpen(false);
     setNewDocDate(doc.timestamp ? timestampToLocalDate(doc.timestamp) : formatLocalDate());
     setNewDocItems(doc.items || []);
     setNewDocDeliveryCost(doc.deliveryCost || 0);
     setNewDocDiscountValue(doc.discountValue || 0);
     setNewDocDiscountType(doc.discountType || 'percent');
-    setNewDocPaymentMethod(doc.paymentMethod || documentPaymentMethods[0]);
+    setNewDocPaymentMethod(doc.paymentMethod || '');
     setNewDocPaymentAccountNumber(doc.paymentAccountNumber || '');
     setNewDocPaymentAccountName(doc.paymentAccountName || '');
     setNewDocHasVat(!!doc.hasVat);
@@ -1404,14 +1421,16 @@ export default function DashboardSalesList({
           customerName: newDocCustomerName || 'Customer',
           customerPhone: newDocCustomerPhone || '',
           customerAddress: newDocCustomerAddress || '',
+          customerTin: newDocCustomerTin.trim(),
+          customerVrn: newDocCustomerVrn.trim(),
           issueDate: newDocDate || formatLocalDate(),
           discountAmount: newDocDiscountAmount,
           taxAmount: newDocTaxAmount,
           deliveryAmount: Number(newDocDeliveryCost) || 0,
-          paymentMethod: newDocPaymentMethod,
-          paymentAccountNumber: ['cash','credit'].includes(newDocPaymentMethod.toLowerCase()) ? '' : newDocPaymentAccountNumber.trim(),
-          paymentAccountName: ['cash','credit'].includes(newDocPaymentMethod.toLowerCase()) ? '' : newDocPaymentAccountName.trim(),
-          paymentAmount: newDocPaymentMethod.toLowerCase() === 'credit' ? 0 : newDocGrandTotal,
+          paymentMethod: newDocPaymentMethod.trim(),
+          paymentAccountNumber: ['cash','credit'].includes(newDocPaymentMethod.trim().toLowerCase()) ? '' : newDocPaymentAccountNumber.trim(),
+          paymentAccountName: ['cash','credit'].includes(newDocPaymentMethod.trim().toLowerCase()) ? '' : newDocPaymentAccountName.trim(),
+          paymentAmount: !newDocPaymentMethod.trim() || newDocPaymentMethod.trim().toLowerCase() === 'credit' ? 0 : newDocGrandTotal,
           items: newDocItems.map(item => ({
             sourceBranchId: item.sourceBranchId!,
             productId: String(item.productId),
@@ -1426,15 +1445,17 @@ export default function DashboardSalesList({
           customerName: newDocCustomerName || 'Customer',
           customerPhone: newDocCustomerPhone || '',
           customerAddress: newDocCustomerAddress || '',
+          customerTin: newDocCustomerTin.trim(),
+          customerVrn: newDocCustomerVrn.trim(),
           items: newDocItems.map(item => ({ ...item, discount: 0, discountType: 'percent' as const })),
           total: updated.total,
           discountAmount: newDocDiscountAmount,
           tax: newDocTaxAmount,
           deliveryCost: Number(newDocDeliveryCost) || 0,
-          paymentMethod: newDocPaymentMethod,
-          paymentAccountNumber: ['cash','credit'].includes(newDocPaymentMethod.toLowerCase()) ? '' : newDocPaymentAccountNumber.trim(),
-          paymentAccountName: ['cash','credit'].includes(newDocPaymentMethod.toLowerCase()) ? '' : newDocPaymentAccountName.trim(),
-          paymentAmount: newDocPaymentMethod.toLowerCase() === 'credit' ? 0 : newDocGrandTotal,
+          paymentMethod: newDocPaymentMethod.trim(),
+          paymentAccountNumber: ['cash','credit'].includes(newDocPaymentMethod.trim().toLowerCase()) ? '' : newDocPaymentAccountNumber.trim(),
+          paymentAccountName: ['cash','credit'].includes(newDocPaymentMethod.trim().toLowerCase()) ? '' : newDocPaymentAccountName.trim(),
+          paymentAmount: !newDocPaymentMethod.trim() || newDocPaymentMethod.trim().toLowerCase() === 'credit' ? 0 : newDocGrandTotal,
           timestamp: editedTimestamp,
         }) : d));
         resetNewDocumentForm();
@@ -1451,6 +1472,8 @@ export default function DashboardSalesList({
         customerName: newDocCustomerName || 'Customer',
         customerPhone: newDocCustomerPhone || '',
         customerAddress: newDocCustomerAddress || '',
+          customerTin: newDocCustomerTin.trim(),
+          customerVrn: newDocCustomerVrn.trim(),
         items: newDocItems.map(item => ({ ...item, discount: 0, discountType: 'percent' as const })),
         total: newDocGrandTotal,
         tax: newDocTaxAmount,
@@ -1460,10 +1483,10 @@ export default function DashboardSalesList({
         hasVat: newDocHasVat,
         taxRate: newDocTaxRate,
         deliveryCost: Number(newDocDeliveryCost) || 0,
-        paymentMethod: newDocPaymentMethod,
-        paymentAccountNumber: newDocPaymentAccountNumber.trim() || undefined,
-        paymentAccountName: newDocPaymentAccountName.trim() || undefined,
-        paymentAmount: newDocPaymentMethod.toLowerCase() === 'credit' ? 0 : newDocGrandTotal,
+        paymentMethod: newDocPaymentMethod.trim(),
+        paymentAccountNumber: ['cash','credit'].includes(newDocPaymentMethod.trim().toLowerCase()) ? '' : newDocPaymentAccountNumber.trim(),
+        paymentAccountName: ['cash','credit'].includes(newDocPaymentMethod.trim().toLowerCase()) ? '' : newDocPaymentAccountName.trim(),
+        paymentAmount: !newDocPaymentMethod.trim() || newDocPaymentMethod.trim().toLowerCase() === 'credit' ? 0 : newDocGrandTotal,
         timestamp: localDateToIso(newDocDate || formatLocalDate(), new Date(), 12),
       };
       setDocumentMutationPending(true);
@@ -1483,7 +1506,7 @@ export default function DashboardSalesList({
     const prefixMap = { 'price quote': 'QUO', 'proforma invoice': 'PFI' };
     const prefix = prefixMap[newDocType] || 'DOC';
     const nextNum = `${prefix}-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-    const issuingBranch = crossBranchSources?.branches.find(branch => branch.id === newDocIssuingBranchId);
+    const issuingBranch = effectiveUseCrossBranch ? crossBranchSources?.branches.find(branch => branch.id === newDocIssuingBranchId) : undefined;
     const localDocument: SalesDocument = {
       // A stable UUID makes the server write idempotent. If Safari loses the
       // response after the database committed, retrying cannot create a
@@ -1494,6 +1517,8 @@ export default function DashboardSalesList({
       customerName: newDocCustomerName || 'Customer',
       customerPhone: newDocCustomerPhone || '',
       customerAddress: newDocCustomerAddress || '',
+          customerTin: newDocCustomerTin.trim(),
+          customerVrn: newDocCustomerVrn.trim(),
       items: newDocItems.map(item => ({ ...item, discount: 0, discountType: 'percent' })),
       total: newDocGrandTotal,
       tax: newDocTaxAmount,
@@ -1503,10 +1528,10 @@ export default function DashboardSalesList({
       hasVat: newDocHasVat,
       taxRate: newDocTaxRate,
       deliveryCost: Number(newDocDeliveryCost) || 0,
-      paymentMethod: newDocPaymentMethod,
-      paymentAccountNumber: newDocPaymentAccountNumber.trim() || undefined,
-      paymentAccountName: newDocPaymentAccountName.trim() || undefined,
-      paymentAmount: newDocPaymentMethod.toLowerCase() === 'credit' ? 0 : newDocGrandTotal,
+      paymentMethod: newDocPaymentMethod.trim(),
+      paymentAccountNumber: ['cash','credit'].includes(newDocPaymentMethod.trim().toLowerCase()) ? '' : newDocPaymentAccountNumber.trim(),
+      paymentAccountName: ['cash','credit'].includes(newDocPaymentMethod.trim().toLowerCase()) ? '' : newDocPaymentAccountName.trim(),
+      paymentAmount: !newDocPaymentMethod.trim() || newDocPaymentMethod.trim().toLowerCase() === 'credit' ? 0 : newDocGrandTotal,
       timestamp: localDateToIso(newDocDate || formatLocalDate(), new Date(), 12),
       tenantId: activeTenant.id,
       status: 'pending',
@@ -1544,15 +1569,17 @@ export default function DashboardSalesList({
         customerName: localDocument.customerName,
         customerPhone: localDocument.customerPhone,
         customerAddress: localDocument.customerAddress,
+        customerTin: localDocument.customerTin,
+        customerVrn: localDocument.customerVrn,
         issueDate: newDocDate,
         currency,
         discountAmount: newDocDiscountAmount,
         taxAmount: newDocTaxAmount,
         deliveryAmount: Number(newDocDeliveryCost) || 0,
-        paymentMethod: newDocPaymentMethod,
-        paymentAccountNumber: ['cash','credit'].includes(newDocPaymentMethod.toLowerCase()) ? '' : newDocPaymentAccountNumber.trim(),
-        paymentAccountName: ['cash','credit'].includes(newDocPaymentMethod.toLowerCase()) ? '' : newDocPaymentAccountName.trim(),
-        paymentAmount: newDocPaymentMethod.toLowerCase() === 'credit' ? 0 : newDocGrandTotal,
+        paymentMethod: newDocPaymentMethod.trim(),
+        paymentAccountNumber: ['cash','credit'].includes(newDocPaymentMethod.trim().toLowerCase()) ? '' : newDocPaymentAccountNumber.trim(),
+        paymentAccountName: ['cash','credit'].includes(newDocPaymentMethod.trim().toLowerCase()) ? '' : newDocPaymentAccountName.trim(),
+        paymentAmount: !newDocPaymentMethod.trim() || newDocPaymentMethod.trim().toLowerCase() === 'credit' ? 0 : newDocGrandTotal,
         items: newDocItems.map(item => ({
           sourceBranchId: item.sourceBranchId!,
           productId: String(item.productId),
@@ -3459,6 +3486,10 @@ export default function DashboardSalesList({
                   setNewDocCustomerName('');
                   setNewDocCustomerPhone('');
                   setNewDocCustomerAddress('');
+                  setNewDocCustomerTin('');
+                  setNewDocCustomerVrn('');
+                  selectedCustomerNameRef.current = '';
+                  setNewDocDate(formatLocalDate());
                   setShowNewDocModal(true);
                 }}
                 className="w-full sm:w-auto px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center space-x-1 border-none cursor-pointer shadow-sm"
@@ -5066,7 +5097,7 @@ export default function DashboardSalesList({
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
               <div>
                 <h3 className="text-[15px] font-black text-slate-900 dark:text-white">{editingDocumentId ? 'Edit Document' : 'New Document'}</h3>
-                <p className="text-[10px] text-slate-400 mt-0.5">Quotation or Invoice</p>
+                <p className="text-[10px] text-slate-400 mt-0.5">Invoice or Quotation</p>
               </div>
               <button type="button" onClick={resetNewDocumentForm}
                 className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-800 cursor-pointer border-none transition-colors">
@@ -5079,11 +5110,11 @@ export default function DashboardSalesList({
 
               {/* Doc type picker — single row, badge + label */}
               <div className="flex gap-2">
-                {(['price quote', 'proforma invoice'] as const).map(t => (
+                {(['proforma invoice', 'price quote'] as const).map(t => (
                   <button key={t} type="button" onClick={() => setNewDocType(t)}
                     className={`flex-1 flex items-center gap-2 px-3 py-2 rounded-xl cursor-pointer border transition-all ${
                       newDocType === t
-                        ? 'bg-indigo-600 border-indigo-600 text-white'
+                        ? 'bg-emerald-600 border-emerald-600 text-white'
                         : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                     }`}>
                     <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-[8px] font-black ${newDocType === t ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-500'}`}>
@@ -5094,79 +5125,24 @@ export default function DashboardSalesList({
                 ))}
               </div>
 
-              {/* Client details */}
-              <div className="space-y-1">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Client Details</p>
-                <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)] gap-2">
-                  <div className="min-w-0">
-                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Client Name</label>
-                    <input type="text" placeholder="e.g. Lipa Traders Ltd" value={newDocCustomerName}
-                      onChange={e => setNewDocCustomerName(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20" />
-                  </div>
-                  <div className="min-w-0">
-                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Phone</label>
-                    <input type="text" placeholder="+255 7XX…" value={newDocCustomerPhone}
-                      onChange={e => setNewDocCustomerPhone(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20" />
-                  </div>
-                  <div className="col-span-2 sm:col-span-1 min-w-0">
-                  <label className="text-[10px] font-bold text-slate-500 block mb-1">Client Address</label>
-                  <textarea placeholder="e.g. P.O. Box 1234, Kariakoo, Dar es Salaam, Tanzania" value={newDocCustomerAddress}
-                    onChange={e => setNewDocCustomerAddress(e.target.value)}
-                    rows={1}
-                    className="w-full min-h-[42px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 resize-none leading-relaxed" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Date + payment + delivery */}
-              <div className="space-y-2">
-                <p className="text-[9.5px] font-black text-slate-400 uppercase tracking-[0.12em]">Settings</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Date</label>
-                    <input type="date" value={newDocDate} onChange={e => setNewDocDate(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500 cursor-pointer" />
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Delivery ({currency})</label>
-                    <input type="number" min="0" step="any" placeholder="Optional · 0" aria-label="Optional delivery fee" value={newDocDeliveryCost || ''}
-                      onChange={e => setNewDocDeliveryCost(e.target.value.trim() === '' ? 0 : Math.max(0, Number(e.target.value) || 0))}
-                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500 font-mono" />
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="text-[12px] font-semibold text-slate-600 dark:text-slate-400">Include VAT ({Math.round(newDocTaxRate * 100)}%)</p>
-                    <p className="text-[10px] text-slate-400">Applied after discount</p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={newDocHasVat}
-                    onClick={() => setNewDocHasVat(!newDocHasVat)}
-                    className={`relative shrink-0 w-11 h-6 rounded-full border-none cursor-pointer transition-colors ${newDocHasVat ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'}`}
-                  >
-                    <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${newDocHasVat ? 'translate-x-5' : 'translate-x-0'}`} />
-                  </button>
-                </div>
-              </div>
-
               {canUseCrossBranchDocuments && (
                 <div className="rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/20 p-3.5 space-y-3">
                   <div>
-                    <p className="text-xs font-black text-indigo-900 dark:text-indigo-200">Tanzanite multi-branch document</p>
-                    <p className="text-[10px] text-indigo-600 dark:text-indigo-400">The customer sees one document. Branch sources remain internal.</p>
+                    <p className="text-xs font-black text-indigo-900 dark:text-indigo-200">Branch sources</p>
+                    <p className="text-[10px] text-indigo-600 dark:text-indigo-400">Product source branches remain internal.</p>
                   </div>
                   {crossBranchSourcesLoading ? (
                     <p className="text-xs text-indigo-600">Loading branch products…</p>
                   ) : crossBranchSourcesError ? (
                     <p className="text-xs font-semibold text-rose-600">{crossBranchSourcesError}</p>
                   ) : (
-                    <div className="grid items-start gap-2" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+                    <div className="grid grid-cols-2 items-start gap-2">
                       <div className="min-w-0">
-                        <label className="text-[10px] font-semibold text-slate-500 flex items-end min-h-[2.25em] sm:min-h-0 leading-tight mb-1">Document branding branch</label>
+                        <label className="text-[10px] font-semibold text-slate-500 block mb-1">Document Brand</label>
+                        <p className="min-h-[36px] rounded-lg border border-slate-200 bg-white dark:bg-slate-900 px-2 py-2 text-xs font-semibold break-words">{crossBranchSources?.branches.find(branch => branch.id === newDocIssuingBranchId)?.businessName || getActiveBranchDisplayName(activeTenant, systemSettings, undefined, activeBranch)}</p>
+                      </div>
+                      <div className="min-w-0">
+                        <label className="text-[10px] font-semibold text-slate-500 flex items-end min-h-[2.25em] sm:min-h-0 leading-tight mb-1">Issuing Branch</label>
                         <select value={newDocIssuingBranchId} onChange={e => setNewDocIssuingBranchId(e.target.value)}
                           disabled={editingDocumentIsCrossBranch}
                           className="block w-full min-w-0 bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-lg px-2 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 disabled:opacity-60">
@@ -5178,7 +5154,7 @@ export default function DashboardSalesList({
                           <p className="text-[10px] text-slate-400 mt-1">The branding branch cannot be changed after creation.</p>
                         )}
                       </div>
-                      <div className="min-w-0">
+                      <div className="col-span-2 min-w-0">
                         <label className="text-[10px] font-semibold text-slate-500 flex items-end min-h-[2.25em] sm:min-h-0 leading-tight mb-1">Product source branch</label>
                         <select value={docWizardSourceBranchId}
                           onChange={e => {
@@ -5197,127 +5173,81 @@ export default function DashboardSalesList({
                 </div>
               )}
 
+              {(!canUseCrossBranchDocuments || !!crossBranchSourcesError) && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">Document Brand</label>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold break-words">{getActiveBranchDisplayName(activeTenant, systemSettings, undefined, activeBranch)}</div></div>
+                  <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">Issuing Branch</label>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold break-words">{activeBranch?.branchName || getActiveBranchDisplayName(activeTenant, systemSettings, undefined, activeBranch)}</div></div>
+                </div>
+              )}
+              {/* Client details */}
+              <div className="space-y-1">
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Client Details</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="relative min-w-0 col-span-2 sm:col-span-1" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCustomerPickerOpen(false); }}>
+                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Customer (search or type)</label>
+                    <input type="text" placeholder="e.g. Lipa Traders Ltd" value={newDocCustomerName}
+                      onFocus={() => setCustomerPickerOpen(true)}
+                      onChange={e => { const name = e.target.value; if (selectedCustomerNameRef.current && name.trim() !== selectedCustomerNameRef.current.trim()) { selectedCustomerNameRef.current = ''; setNewDocCustomerPhone(''); setNewDocCustomerAddress(''); setNewDocCustomerTin(''); setNewDocCustomerVrn(''); } setNewDocCustomerName(name); setCustomerPickerOpen(true); }}
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20" />
+                    {customerPickerOpen && (
+                      <div className="absolute z-20 top-full mt-1 inset-x-0 max-h-44 overflow-y-auto rounded-xl border bg-white dark:bg-slate-900 shadow-lg">
+                        {customerOptions.filter(customer => !newDocCustomerName.trim() || (customer.name + ' ' + customer.phone + ' ' + customer.tin).toLowerCase().includes(newDocCustomerName.trim().toLowerCase())).slice(0, 12).map(customer => (
+                          <button type="button" key={customer.key} onMouseDown={event => event.preventDefault()} onClick={() => chooseDocumentCustomer(customer)} className="block w-full text-left px-3 py-2 text-xs border-b border-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800">
+                            <span className="block font-semibold">{customer.name}</span><span className="text-slate-500">{[customer.phone, customer.tin && 'TIN ' + customer.tin, customer.address].filter(Boolean).join(' · ')}</span>
+                          </button>
+                        ))}
+                        <p className="px-3 py-2 text-[10px] text-slate-500">New customer details will be remembered when the document is saved.</p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 col-span-2 sm:col-span-1">
+                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Phone</label>
+                    <input type="text" placeholder="+255 7XX…" value={newDocCustomerPhone}
+                      onChange={e => setNewDocCustomerPhone(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20" />
+                  </div>
+                  <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">TIN (optional)</label>
+                    <input type="text" value={newDocCustomerTin} onChange={e => setNewDocCustomerTin(e.target.value)} maxLength={80} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" /></div>
+                  <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">VRN (optional)</label>
+                    <input type="text" value={newDocCustomerVrn} onChange={e => setNewDocCustomerVrn(e.target.value)} maxLength={80} className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" /></div>
+                  <div className="col-span-2 min-w-0">
+                  <label className="text-[10px] font-bold text-slate-500 block mb-1">Customer Address</label>
+                  <textarea placeholder="e.g. P.O. Box 1234, Kariakoo, Dar es Salaam, Tanzania" value={newDocCustomerAddress}
+                    onChange={e => setNewDocCustomerAddress(e.target.value)}
+                    rows={2}
+                    className="w-full min-h-[64px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 resize-none leading-relaxed" />
+                  </div>
+                </div>
+              </div>
+
               {/* Product search */}
               <div className="space-y-1">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Add Products</p>
                 <div className="bg-slate-50 dark:bg-slate-800 rounded-xl p-2.5 space-y-2 border border-slate-200 dark:border-slate-700">
-                  {/* Search box */}
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                    <input type="text" placeholder="Search by name or scan barcode…"
-                      value={docWizardProductSearchQuery}
-                      onChange={e => setDocWizardProductSearchQuery(e.target.value)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') {
-                          const query = docWizardProductSearchQuery.toLowerCase().trim();
-                          const matches = documentPickerProducts.filter(p =>
-                            (p.barcode && p.barcode.toLowerCase() === query) ||
-                            (p.sku && p.sku.toLowerCase() === query) ||
-                            (p.name && p.name.toLowerCase().includes(query))
-                          );
-                          if (matches.length === 1) {
-                            setDocWizardSelectedProductId(matches[0].id);
-                            setDocWizardProductSearchQuery(matches[0].name);
-                          }
-                          e.preventDefault();
-                        }
-                      }}
-                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl pl-9 pr-8 py-2.5 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500" />
-                    {docWizardProductSearchQuery && (
-                      <button type="button" onClick={() => { setDocWizardProductSearchQuery(''); setDocWizardSelectedProductId(''); }}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 border-none bg-transparent cursor-pointer text-xs font-bold">✕</button>
-                    )}
-                  </div>
-
-                  {/* Product results / selected chip */}
-                  {(() => {
-                    const query = docWizardProductSearchQuery.toLowerCase().trim();
-                    const filtered = documentPickerProducts.filter(p => {
-                      if (!query) return true;
-                      return (p.name && p.name.toLowerCase().includes(query)) ||
-                        (p.barcode && p.barcode.toLowerCase().includes(query)) ||
-                        (p.sku && p.sku.toLowerCase().includes(query));
-                    });
-                    const selected = documentPickerProducts.find(p => p.id === docWizardSelectedProductId);
-                    const selectedSource = crossBranchSources?.products.find(product =>
-                      product.branchId === docWizardSourceBranchId && product.productId === selected?.id
-                    );
-                    if (selected && (!query || selected.name.toLowerCase().includes(query) || (selected.barcode || '').includes(query))) {
-                      return (
-                        <div className="bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-xl px-3 py-2 flex items-center justify-between">
-                          <div className="min-w-0">
-                            <p translate="no" className="text-sm font-bold text-indigo-800 dark:text-indigo-300 truncate">{selected.name}</p>
-                            <p className="text-[10px] text-indigo-500">{currency}{(selectedSource?.sellingPrice ?? selected.sellingPrice).toLocaleString()} · Stock: {selectedSource?.quantity ?? selected.shopStockQty ?? selected.stockQty ?? 0}</p>
-                          </div>
-                          <button type="button" onClick={() => { setDocWizardSelectedProductId(''); setDocWizardProductSearchQuery(''); }}
-                            className="text-indigo-300 hover:text-indigo-600 ml-2 shrink-0 cursor-pointer text-sm font-bold border-none bg-transparent">✕</button>
-                        </div>
-                      );
-                    }
-                    if (!query) return null;
-                    return (
-                      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden max-h-44 overflow-y-auto shadow-md">
-                        {filtered.length === 0 ? (
-                          <p className="px-3 py-4 text-xs text-slate-400 text-center">No products found</p>
-                        ) : filtered.slice(0, 20).map(p => {
-                          const source = crossBranchSources?.products.find(product =>
-                            product.branchId === docWizardSourceBranchId && product.productId === p.id
-                          );
-                          return (
-                          <button key={p.id} type="button"
-                            onClick={() => { setDocWizardSelectedProductId(p.id); setDocWizardProductSearchQuery(p.name); }}
-                            className={`w-full text-left px-3 py-2.5 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 border-b border-slate-50 dark:border-slate-800 last:border-0 cursor-pointer transition-colors ${docWizardSelectedProductId === p.id ? 'bg-indigo-50 dark:bg-indigo-900/20' : ''}`}>
-                            <p translate="no" className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{p.name}</p>
-                            <p className="text-[10px] text-slate-400">{currency}{(source?.sellingPrice ?? p.sellingPrice).toLocaleString()} · Stock: {source?.quantity ?? p.shopStockQty ?? p.stockQty ?? 0}</p>
-                          </button>
-                          );
-                        })}
-                      </div>
-                    );
-                  })()}
-
-                  {/* Quantity + Add */}
-                  <div className="flex items-end gap-2">
-                    <div className="flex-1">
-                      <label className="text-[9px] font-bold text-slate-400 uppercase block mb-1">Qty</label>
-                      <input type="number" min="1" value={docWizardSelectedQty}
-                        onChange={e => setDocWizardSelectedQty(Number(e.target.value))}
-                        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500 font-mono" />
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      <input aria-label="Search products" type="text" placeholder="Search name, code or barcode" value={docWizardProductSearchQuery}
+                        onChange={e => setDocWizardProductSearchQuery(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); const query = docWizardProductSearchQuery.trim(); if (!query) return; const found = findBarcodeProduct(documentPickerProducts, query); if (found) { addDocumentProduct(found, 1); return; } const matches = documentPickerProducts.filter(p => p.name.toLowerCase().includes(query.toLowerCase())); if (matches.length === 1) openDocumentProductQuantity(matches[0]); } }}
+                        className="w-full rounded-xl border border-slate-200 bg-white dark:bg-slate-900 pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
                     </div>
-                    <button type="button"
-                      onClick={() => {
-                        if (!docWizardSelectedProductId) return;
-                        const found = documentPickerProducts.find(p => p.id === docWizardSelectedProductId);
-                        if (!found || found.isVariationParent) return;
-                        const source = crossBranchSources?.products.find(product =>
-                          product.branchId === docWizardSourceBranchId && product.productId === found.id
-                        );
-                        const sourceBranch = crossBranchSources?.branches.find(branch => branch.id === docWizardSourceBranchId);
-                        const existingIdx = newDocItems.findIndex(x =>
-                          x.productId === found.id && x.sourceBranchId === (effectiveUseCrossBranch ? docWizardSourceBranchId : undefined)
-                        );
-                        if (existingIdx >= 0) {
-                          setNewDocItems(prev => prev.map((item, index) => index === existingIdx
-                            ? { ...item, qty: toNumber(item.qty) + docWizardSelectedQty }
-                            : item));
-                        } else {
-                          setNewDocItems(prev => [...prev, {
-                            productId: found.id, productName: found.name,
-                            qty: docWizardSelectedQty, price: source?.sellingPrice ?? found.sellingPrice,
-                            sourceBranchId: effectiveUseCrossBranch ? docWizardSourceBranchId : undefined,
-                            sourceBranchName: effectiveUseCrossBranch ? sourceBranch?.branchName : undefined,
-                            discount: 0, discountType: 'percent' as const
-                          }]);
-                        }
-                        setDocWizardSelectedProductId('');
-                        setDocWizardSelectedQty(1);
-                        setDocWizardProductSearchQuery('');
-                      }}
-                      disabled={!docWizardSelectedProductId}
-                      className="shrink-0 h-[42px] px-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:cursor-not-allowed text-white text-xs font-bold rounded-xl border-none cursor-pointer transition-colors whitespace-nowrap">
-                      + Add
-                    </button>
+                    <button type="button" aria-label={documentScannerOpen ? 'Close barcode scanner' : 'Scan barcode'} onClick={() => { setDocumentScannerOpen(open => !open); setDocumentScanFeedback(''); }} className="w-10 h-10 shrink-0 grid place-items-center text-slate-700 dark:text-slate-200 rounded-xl border border-slate-200 bg-white dark:bg-slate-900"><ScanBarcode className="w-5 h-5" /></button>
                   </div>
+                  {documentScannerOpen && <LazyDashboardBarcodeScanner isOpen={documentScannerOpen} onClose={() => setDocumentScannerOpen(false)} products={documentPickerProducts} onScanSuccess={handleDocumentScan} inline compact />}
+                  {!!documentScanFeedback && <p role="status" className="text-xs text-slate-600 dark:text-slate-300">{documentScanFeedback}</p>}
+                  {docWizardProductSearchQuery.trim() && (
+                    <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 bg-white dark:bg-slate-900">
+                      {documentPickerProducts.filter(p => [p.name,p.sku,p.barcode].some(s => s?.toLowerCase().includes(docWizardProductSearchQuery.trim().toLowerCase()))).slice(0, 20).map(p => (
+                        <button type="button" key={p.id} onClick={() => openDocumentProductQuantity(p)} className="w-full flex items-center gap-2 text-left px-3 py-2 border-b border-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800">
+                          <div className="flex-1 min-w-0"><p className="text-xs font-semibold truncate" translate="no">{p.name}</p><p className="text-[10px] text-slate-500">{money(crossBranchSources?.products.find(source => source.branchId === docWizardSourceBranchId && source.productId === p.id)?.sellingPrice ?? p.sellingPrice)}</p></div><Plus className="w-4 h-4 text-emerald-600" />
+                        </button>
+                      ))}
+                      {!documentPickerProducts.some(p => [p.name,p.sku,p.barcode].some(s => s?.toLowerCase().includes(docWizardProductSearchQuery.trim().toLowerCase()))) && <p className="p-3 text-xs text-slate-500">No products found</p>}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -5336,16 +5266,7 @@ export default function DashboardSalesList({
                               className="w-6 h-6 flex items-center justify-center rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0">
                               <Minus className="w-3 h-3" />
                             </button>
-                            <input
-                              type="number"
-                              min="1"
-                              value={item.qty}
-                              onChange={e => {
-                                const nextQty = Math.max(1, Number(e.target.value) || 1);
-                                setNewDocItems(prev => prev.map((it, i) => i === idx ? { ...it, qty: nextQty } : it));
-                              }}
-                              className="w-12 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-1.5 py-1 text-[11px] font-bold text-slate-800 dark:text-slate-100 font-mono text-center focus:outline-none focus:border-indigo-500"
-                            />
+                            <button type="button" aria-label={'Edit quantity for ' + item.productName} onClick={() => { setDocumentScannerOpen(false); setDocumentQuantityEditor(idx); }} className="min-w-10 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 text-xs font-bold tabular-nums">{item.qty}</button>
                             <button type="button"
                               onClick={() => setNewDocItems(prev => prev.map((it, i) => i === idx ? { ...it, qty: it.qty + 1 } : it))}
                               className="w-6 h-6 flex items-center justify-center rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 cursor-pointer shrink-0">
@@ -5377,27 +5298,56 @@ export default function DashboardSalesList({
                 </div>
               )}
 
-              {newDocItems.length > 0 && (
-                <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/20 p-3 space-y-2">
-                  <div>
-                    <p className="text-xs font-black text-slate-800 dark:text-slate-100">Order Discount</p>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400">One discount for all products.</p>
+              {/* Date and optional charges */}
+              <div className="space-y-2">
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Date &amp; Charges</p>
+                <div className="grid grid-cols-2 gap-2 items-end">
+                  <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">Date</label>
+                    <input type="date" aria-label="Issue date" value={newDocDate} onChange={e => setNewDocDate(e.target.value)}
+                      className="w-full min-w-0 min-h-11 rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs focus:outline-none focus:border-emerald-500" />
                   </div>
-                  <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-2">
-                    <select value={newDocDiscountType}
-                      onChange={e => setNewDocDiscountType(e.target.value as 'percent' | 'cash')}
-                      className="min-h-11 bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 rounded-xl px-3 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-amber-500">
-                      <option value="percent">Percent %</option>
-                      <option value="cash">Amount</option>
-                    </select>
-                    <input data-testid="document-order-discount" type="number" min="0"
-                      max={newDocDiscountType === 'percent' ? 100 : newDocSubtotal}
-                      inputMode="decimal" placeholder="0" value={newDocDiscountValue || ''}
-                      onChange={e => setNewDocDiscountValue(Math.max(0, Number(e.target.value) || 0))}
-                      className="min-h-11 w-full bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 rounded-xl px-3 text-sm font-black text-slate-800 dark:text-slate-100 focus:outline-none focus:border-amber-500 font-mono" />
+                  <button type="button" role="switch" aria-label="Include VAT" aria-checked={newDocHasVat} onClick={() => setNewDocHasVat(!newDocHasVat)}
+                    className="min-h-11 flex justify-between items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs font-semibold">
+                    <span>VAT {Math.round(newDocTaxRate * 100)}%</span><span className={'relative shrink-0 w-9 h-5 rounded-full ' + (newDocHasVat ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-600')}><span className={'absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ' + (newDocHasVat ? 'translate-x-4' : '')} /></span>
+                  </button>
+                  <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">Discount (optional)</label>
+                    <div className="flex rounded-xl overflow-hidden border border-slate-200 bg-slate-50 dark:bg-slate-800">
+                      <select aria-label="Discount type" value={newDocDiscountType} onChange={e => setNewDocDiscountType(e.target.value as 'percent' | 'cash')} className="min-h-11 shrink-0 max-w-[48%] bg-transparent px-1.5 text-xs font-semibold border-r border-slate-200"><option value="percent">%</option><option value="cash">{currency}</option></select>
+                      <input data-testid="document-order-discount" aria-label="Discount" type="number" min="0" max={newDocDiscountType === 'percent' ? 100 : newDocSubtotal} inputMode="decimal" placeholder="0" value={newDocDiscountValue || ''} onChange={e => setNewDocDiscountValue(Math.max(0, Number(e.target.value) || 0))} className="min-w-0 w-full bg-transparent px-2 text-xs font-semibold outline-none" />
+                    </div>
+                  </div>
+                  <div className="min-w-0"><label className="text-[10px] font-bold text-slate-500 block mb-1">Delivery ({currency})</label>
+                    <input type="number" min="0" step="any" inputMode="decimal" placeholder="Optional · 0" aria-label="Optional delivery fee" value={newDocDeliveryCost || ''} onChange={e => setNewDocDeliveryCost(e.target.value.trim() === '' ? 0 : Math.max(0, Number(e.target.value) || 0))} className="w-full min-h-11 rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 px-2.5 text-xs focus:outline-none focus:border-emerald-500" />
                   </div>
                 </div>
-              )}
+              </div>
+
+              {/* Payment Details — optional manual instructions */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-800 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-[10px] font-black text-slate-500 dark:text-slate-300 uppercase tracking-widest">Payment Details</p>
+                  <span className="text-[9px] text-indigo-400">Optional</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="min-w-0">
+                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Payment Method / Provider</label>
+                    <input type="text" maxLength={120} value={newDocPaymentMethod} onChange={e => setNewDocPaymentMethod(e.target.value)} placeholder="e.g. CRDB, M-Pesa" className="w-full min-h-[42px] bg-white dark:bg-slate-900 border border-slate-200 rounded-xl px-3 text-xs focus:outline-none focus:border-emerald-500" />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Account Number</label>
+                    <input type="text" value={newDocPaymentAccountNumber}
+                      onChange={e => setNewDocPaymentAccountNumber(e.target.value)} placeholder="Account / Till number"
+                      className="w-full min-h-[42px] bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900 rounded-xl px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500 font-mono" />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Account Name</label>
+                    <input type="text" value={newDocPaymentAccountName}
+                      onChange={e => setNewDocPaymentAccountName(e.target.value)} placeholder="Account holder name"
+                      className="w-full min-h-[42px] bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900 rounded-xl px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500" />
+                  </div>
+
+                </div>
+              </div>
 
               {/* Totals */}
               {newDocItems.length > 0 && (
@@ -5405,7 +5355,7 @@ export default function DashboardSalesList({
                     {[
                       ['Subtotal', `${currency}${newDocSubtotal.toLocaleString(undefined, {minimumFractionDigits:2,maximumFractionDigits:2})}`, false],
                       ...(newDocDiscountAmount > 0 ? [[`Order Discount${newDocDiscountType === 'percent' ? ` (${cappedDiscountValue}%)` : ''}`, `-${currency}${newDocDiscountAmount.toLocaleString(undefined, {minimumFractionDigits:2,maximumFractionDigits:2})}`, false]] : []),
-                      ...(newDocHasVat ? [[`VAT ${Math.round(newDocTaxRate * 100)}%`, `+${currency}${newDocTaxAmount.toLocaleString(undefined, {minimumFractionDigits:2,maximumFractionDigits:2})}`, false]] : []),
+                      ...(newDocHasVat && newDocTaxAmount > 0 ? [[`VAT ${Math.round(newDocTaxRate * 100)}%`, `+${currency}${newDocTaxAmount.toLocaleString(undefined, {minimumFractionDigits:2,maximumFractionDigits:2})}`, false]] : []),
                       ...(newDocDeliveryCost > 0 ? [['Delivery', `+${currency}${newDocDeliveryCost.toLocaleString(undefined, {minimumFractionDigits:2,maximumFractionDigits:2})}`, false]] : []),
                       ['Grand Total', `${currency}${newDocGrandTotal.toLocaleString(undefined, {minimumFractionDigits:2,maximumFractionDigits:2})}`, true],
                     ].map(([label, value, bold], i) => (
@@ -5417,47 +5367,7 @@ export default function DashboardSalesList({
                   </div>
               )}
 
-              {/* Payment Details — after items/totals, right before Cancel/Create */}
-              <div className="rounded-xl border border-indigo-100 dark:border-indigo-900 bg-indigo-50/60 dark:bg-indigo-950/20 p-3 space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-[10px] font-black text-indigo-700 dark:text-indigo-300 uppercase tracking-widest">Payment Details</p>
-                  <span className="text-[9px] text-indigo-400">Amount updates automatically</span>
-                </div>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-                  <div className="min-w-0">
-                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Payment Mode</label>
-                    <select value={newDocPaymentMethod} onChange={e => {
-                      const method = e.target.value;
-                      setNewDocPaymentMethod(method);
-                      const account = getDocumentPaymentAccount(method);
-                      setNewDocPaymentAccountNumber(account.accountNumber);
-                      setNewDocPaymentAccountName(account.accountName);
-                    }}
-                      className="w-full min-h-[42px] bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900 rounded-xl px-2.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500 cursor-pointer">
-                      {documentPaymentMethods.map(modeName => (
-                        <option key={modeName} value={modeName}>{modeName}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="min-w-0">
-                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Account Number</label>
-                    <input type="text" value={newDocPaymentAccountNumber}
-                      onChange={e => setNewDocPaymentAccountNumber(e.target.value)} placeholder="Account / Till number"
-                      className="w-full min-h-[42px] bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900 rounded-xl px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500 font-mono" />
-                  </div>
-                  <div className="min-w-0">
-                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Account Name</label>
-                    <input type="text" value={newDocPaymentAccountName}
-                      onChange={e => setNewDocPaymentAccountName(e.target.value)} placeholder="Account holder name"
-                      className="w-full min-h-[42px] bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900 rounded-xl px-3 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-500" />
-                  </div>
-                  <div className="min-w-0">
-                    <label className="text-[10px] font-bold text-slate-500 block mb-1">Amount ({currency})</label>
-                    <input type="text" readOnly value={newDocGrandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      className="w-full min-h-[42px] bg-indigo-100/70 dark:bg-indigo-900/40 border border-indigo-200 dark:border-indigo-800 rounded-xl px-3 text-xs font-black text-indigo-800 dark:text-indigo-200 font-mono cursor-default" />
-                  </div>
-                </div>
-              </div>
+
             </div>
 
             {/* ── Footer ── */}
@@ -5479,12 +5389,22 @@ export default function DashboardSalesList({
                   // the document saves as a normal single-branch document.
                   || (!editingDocumentId && effectiveUseCrossBranch && (!newDocIssuingBranchId || crossBranchSourcesLoading))}
                 onClick={() => void handleCreateCommercialDocument()}
-                className="flex-[2] py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:cursor-not-allowed text-white font-black text-sm cursor-pointer transition-colors border-none">
+                className="flex-[2] py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:cursor-not-allowed text-white font-black text-sm cursor-pointer transition-colors border-none">
                 {documentMutationPending ? 'Saving…' : editingDocumentId ? 'Save Changes' : `Create ${getDocumentLabel(newDocType)}`}
               </button>
             </div>
 
           </div>
+          {docWizardSelectedProductId && documentPickerProducts.find(p => p.id === docWizardSelectedProductId) && (
+            <PurchaseQuantityModal key={docWizardSelectedProductId} productName={documentPickerProducts.find(p => p.id === docWizardSelectedProductId)!.name} quantity={1} unitPrice={crossBranchSources?.products.find(source => source.branchId === docWizardSourceBranchId && source.productId === docWizardSelectedProductId)?.sellingPrice ?? documentPickerProducts.find(p => p.id === docWizardSelectedProductId)!.sellingPrice} currency={currency}
+              onConfirm={quantity => { const product = documentPickerProducts.find(p => p.id === docWizardSelectedProductId); if (product) addDocumentProduct(product, quantity); }}
+              onClose={() => setDocWizardSelectedProductId('')} />
+          )}
+          {documentQuantityEditor !== null && newDocItems[documentQuantityEditor] && (
+            <PurchaseQuantityModal key={'edit-' + documentQuantityEditor} productName={newDocItems[documentQuantityEditor].productName} quantity={newDocItems[documentQuantityEditor].qty} unitPrice={newDocItems[documentQuantityEditor].price} currency={currency}
+              onConfirm={quantity => { setNewDocItems(prev => prev.map((item, index) => index === documentQuantityEditor ? { ...item, qty: quantity } : item)); setDocumentQuantityEditor(null); }}
+              onClose={() => setDocumentQuantityEditor(null)} />
+          )}
         </div>
       ), document.body)}
 
@@ -5719,6 +5639,8 @@ export default function DashboardSalesList({
                       <p className="font-black text-slate-900 text-base">{viewingDocument.customerName || 'Customer'}</p>
                       {viewingDocument.customerPhone && <p className="text-xs text-slate-500 mt-1">{viewingDocument.customerPhone}</p>}
                       {viewingDocument.customerAddress && <p className="text-xs text-slate-500 mt-0.5">{viewingDocument.customerAddress}</p>}
+                      {viewingDocument.customerTin?.trim() && <p className="text-xs text-slate-500 mt-0.5">TIN: {viewingDocument.customerTin}</p>}
+                      {viewingDocument.customerVrn?.trim() && <p className="text-xs text-slate-500 mt-0.5">VRN: {viewingDocument.customerVrn}</p>}
                     </div>
 
                     {/* Items Table */}
@@ -5800,14 +5722,14 @@ export default function DashboardSalesList({
                     </div>
 
                     {/* Payment Details — below the totals/Due line, its own row, half-width */}
-                    {viewingDocument.paymentMethod && (
+                    {(viewingDocument.paymentMethod?.trim() || viewingDocument.paymentAccountNumber?.trim() || viewingDocument.paymentAccountName?.trim()) && (
                       <div className="bg-slate-50 rounded-xl px-4 py-3.5 border border-slate-100 min-w-[220px] w-1/2 text-xs">
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 font-mono">Payment Details</p>
                         <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                          <span className="text-slate-400">Payment Mode</span><strong className="text-right text-slate-700">{viewingDocument.paymentMethod}</strong>
+                          {viewingDocument.paymentMethod?.trim() && <><span className="text-slate-400">Payment Mode</span><strong className="text-right text-slate-700">{viewingDocument.paymentMethod}</strong></>}
                           {viewingDocument.paymentAccountNumber && <><span className="text-slate-400">Account No.</span><strong className="text-right text-slate-700 font-mono">{viewingDocument.paymentAccountNumber}</strong></>}
                           {viewingDocument.paymentAccountName && <><span className="text-slate-400">Account Name</span><strong className="text-right text-slate-700">{viewingDocument.paymentAccountName}</strong></>}
-                          <span className="text-slate-400">Amount</span><strong className="text-right text-slate-900 font-mono">{money(viewingDocument.paymentAmount ?? totals.total)}</strong>
+                          {viewingDocument.paymentMethod?.trim() && <><span className="text-slate-400">Amount</span><strong className="text-right text-slate-900 font-mono">{money(viewingDocument.paymentAmount ?? totals.total)}</strong></>}
                         </div>
                       </div>
                     )}
