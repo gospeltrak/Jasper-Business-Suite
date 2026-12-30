@@ -93,7 +93,7 @@ describe('POS camera/barcode cart integration', () => {
 
   it('does not rearm on camera noise, but removing and re-presenting adds one more item', async () => {
     const { screen, read, miss } = await mountDecoder();
-    read('0012345678905');
+    for (let i=0; i<3; i++) read('0012345678905');
     miss(100); miss(100);
     read('0012345678905');
     read('0012345678905', 10_000); // elapsed wall time is not removal
@@ -104,14 +104,16 @@ describe('POS camera/barcode cart integration', () => {
     expect(screen.playCartSuccessBeepAfterPaint).toHaveBeenCalledTimes(2);
   });
 
-  it('accepts a new barcode immediately, ignores stale callbacks, and rearms a new stream', async () => {
-    const { screen, streams, read } = await mountDecoder();
+  it('blocks a different barcode while held, accepts it after removal, ignores stale callbacks, and rearms a new stream', async () => {
+    const { screen, streams, read, miss } = await mountDecoder();
     const second = { ...screen.products[0], id: 'p2', name: 'Second item', barcode: '9999999999999' };
     screen.products.push(second);
     screen.latestProductsRef.current = screen.products;
-    read('0012345678905');
-    read(second.barcode);
-    read(second.barcode);
+    for (let i=0; i<3; i++) read('0012345678905');
+    for (let i=0; i<10; i++) read(second.barcode);
+    expect(screen.cartRef.current.map((item: any) => item.qty)).toEqual([1]);
+    for (let i=0; i<13; i++) miss();
+    for (let i=0; i<3; i++) read(second.barcode);
     expect(screen.cartRef.current.map((item: any) => item.qty)).toEqual([1, 1]);
     const oldStream = streams[0];
     screen.closedRef.current = true;
@@ -122,8 +124,27 @@ describe('POS camera/barcode cart integration', () => {
     oldStream.success('0012345678905');
     for (let i = 0; i < 5; i++) oldStream.miss();
     expect(screen.cartRef.current.map((item: any) => item.qty)).toEqual([1, 1]);
-    read(second.barcode);
+    for (let i=0; i<3; i++) read(second.barcode);
     expect(screen.cartRef.current.find((item: any) => item.product.id === second.id).qty).toBe(2);
+  });
+
+  it.each(['5060036722029','9009530243056'])('replays screenshot A/unknown/A: %s never emits an error or increments twice', async wrong => {
+    const { screen, read, miss } = await mountDecoder();
+    read(wrong); // transient wrong read, before stable product
+    for(let i=0; i<3; i++) read('0012345678905');
+    for(let i=0; i<20; i++) {
+      read(wrong); read('0012345678905'); miss();
+    }
+    expect(screen.cartRef.current[0].qty).toBe(1);
+    expect(screen.playCartSuccessBeepAfterPaint).toHaveBeenCalledTimes(1);
+    expect(screen.playErrorBeep).not.toHaveBeenCalled();
+    expect(screen.addScanToast).toHaveBeenCalledTimes(1);
+    for(let i=0;i<13;i++)miss();
+    for(let i=0;i<3;i++)read(wrong);
+    expect(screen.playErrorBeep).toHaveBeenCalledTimes(1);
+    expect(screen.cartRef.current[0].qty).toBe(1);
+    for(let i=0;i<20;i++)read(wrong);
+    expect(screen.playErrorBeep).toHaveBeenCalledTimes(1);
   });
 
   it.each([3, 4])('accepts exactly %s dispatched scans and consistently reports sold out afterwards', stock => {

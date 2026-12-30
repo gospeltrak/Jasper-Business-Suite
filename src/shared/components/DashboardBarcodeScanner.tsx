@@ -174,7 +174,7 @@ export default function DashboardBarcodeScanner({
           if (closedRef.current || scannerRef.current !== html5QrCode) return;
           // Keep the camera open, but accept one item per presentation.
           // Holding a barcode in view must never keep incrementing the cart.
-          if (presentation.read(decodedText)) handleItemBarcodeTrigger(decodedText);
+          if (presentation.read(decodedText, performance.now())) handleItemBarcodeTrigger(decodedText);
         },
         () => {
           if (closedRef.current || scannerRef.current !== html5QrCode) return;

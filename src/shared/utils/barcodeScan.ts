@@ -48,10 +48,18 @@ function cameraSceneChanged(before: CameraScene, after: CameraScene): boolean {
  * miss alone can be autofocus or motion blur. Coalesce duplicate errors from
  * the mirrored decoder, require sustained absence, and when the camera frame
  * is available also require a sustained visual change before accepting the
- * same barcode. A different barcode is accepted immediately. */
+ * next barcode. Once a presentation is accepted, all alternate decodes are
+ * suppressed until removal evidence. Require three separated matching frames
+ * before accepting a new presentation, including unknown products. */
 export function createCameraBarcodePresentationGate(sampleScene?: () => CameraScene | null) {
   let heldCode: string | null = null;
   let baseline: CameraScene | null = null;
+  let candidateCode: string | null = null;
+  let candidateCount = 0;
+  let candidateLastAt = -Infinity;
+  const resetCandidate = () => {
+    candidateCode = null; candidateCount = 0; candidateLastAt = -Infinity;
+  };
   let consecutiveMisses = 0;
   let firstMissAt = 0;
   let lastMissAt = -Infinity;
@@ -66,17 +74,36 @@ export function createCameraBarcodePresentationGate(sampleScene?: () => CameraSc
     try { return sampleScene?.() ?? null; } catch { return null; }
   };
   return {
-    read(raw: string): boolean {
+    read(raw: string, now: number): boolean {
       const code = raw.trim();
-      if (!code) return false;
+      if (!code || !Number.isFinite(now)) return false;
+      // A decode is evidence there is still something in the guide, even if
+      // autofocus/mirroring misreads it as a different barcode. Never let B
+      // unlock A (A -> B -> A), or dispatch an unknown B for the held item.
       resetMisses();
-      if (heldCode === code) return false;
+      if (heldCode !== null) return false;
+      if (candidateCode !== code || now - candidateLastAt > 500 || now < candidateLastAt) {
+        candidateCode = code;
+        candidateCount = 1;
+        candidateLastAt = now;
+        return false;
+      }
+      // Repeated callbacks from one video frame do not confirm the reading.
+      if (now - candidateLastAt < 70) return false;
+      candidateLastAt = now;
+      candidateCount++;
+      if (candidateCount < 3) return false;
       heldCode = code;
       baseline = frame();
+      resetCandidate();
       return true;
     },
     miss(now: number): void {
-      if (heldCode === null || !Number.isFinite(now)) return;
+      if (!Number.isFinite(now)) return;
+      if (heldCode === null) {
+        if (now - candidateLastAt > 500) resetCandidate();
+        return;
+      }
       // html5-qrcode may report both the normal and mirrored decode failure.
       if (now - lastMissAt < 70) return;
       if (now - lastMissAt > 500) resetMisses();
@@ -102,6 +129,7 @@ export function createCameraBarcodePresentationGate(sampleScene?: () => CameraSc
       if (consecutiveMisses >= 8 && elapsed >= 700 && (visuallyCleared || fallbackCleared)) {
         heldCode = null;
         baseline = null;
+        resetCandidate();
         resetMisses();
       }
     },

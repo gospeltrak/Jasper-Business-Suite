@@ -61,85 +61,84 @@ describe('scanner geometry and supported languages', () => {
 
 
 describe('camera barcode presentation (not a timed debounce)', () => {
-  it('accepts the first read and suppresses continuous reads indefinitely', () => {
-    const gate = createCameraBarcodePresentationGate();
-    expect(gate.read(' 0012345678905 ')).toBe(true);
-    for (let time = 100; time < 60_000; time += 100) {
-      expect(gate.read('0012345678905')).toBe(false);
-    }
-  });
-
-  it('ignores isolated or short decoding misses, and a pause without failed frames', () => {
-    const gate = createCameraBarcodePresentationGate();
-    expect(gate.read('123')).toBe(true);
-    gate.miss(100);
-    gate.miss(200);
-    expect(gate.read('123')).toBe(false);
-    // The old miss sequence cannot carry over after a good read, even much later.
-    gate.miss(10_000);
-    gate.miss(10_100);
-    gate.miss(10_200);
-    gate.miss(10_300);
-    expect(gate.read('123')).toBe(false);
-    gate.miss(20_000);
-    gate.miss(20_005);
-    gate.miss(20_010);
-    gate.miss(20_015);
-    gate.miss(20_020);
-    expect(gate.read('123')).toBe(false);
-  });
-
-  it('accepts the same barcode again only after evidence of leaving the camera', () => {
-    const gate = createCameraBarcodePresentationGate();
-    expect(gate.read('123')).toBe(true);
-    for (let time = 100; time <= 1200; time += 100) gate.miss(time);
-    expect(gate.read('123')).toBe(true);
-    expect(gate.read('123')).toBe(false);
-  });
-
-  it('allows a different item immediately and starts a new camera stream unlatched', () => {
-    const gate = createCameraBarcodePresentationGate();
-    expect(gate.read('123')).toBe(true);
-    expect(gate.read('456')).toBe(true);
-    expect(gate.read('456')).toBe(false);
-    expect(createCameraBarcodePresentationGate().read('456')).toBe(true);
-    expect(gate.read('')).toBe(false);
-  });
-});
-
-
-describe('steady barcode camera presentation', () => {
+  const A = '0012345678905', wrong = '5060036722029', B = '9009530243056';
   const barcodeScene = new Uint8Array(Array.from({length:384}, (_, i) => i % 8 < 4 ? 40 : 210));
   const clearScene = new Uint8Array(384).fill(125);
-  it('does not rearm while the same physical scene remains, despite prolonged autofocus misses', () => {
+  function confirm(gate: ReturnType<typeof createCameraBarcodePresentationGate>, code: string, at: number) {
+    expect(gate.read(code, at)).toBe(false);
+    expect(gate.read(code, at + 100)).toBe(false);
+    expect(gate.read(code, at + 200)).toBe(true);
+  }
+  it('requires three distinct matching frames; a transient valid but wrong decode never dispatches', () => {
+    const gate = createCameraBarcodePresentationGate();
+    expect(gate.read(wrong, 0)).toBe(false);
+    expect(gate.read(wrong, 1)).toBe(false);
+    confirm(gate, A, 100);
+    expect(gate.read(wrong, 500)).toBe(false);
+  });
+  it('suppresses A-B-A, even when the alternate code persists, until the presentation ends', () => {
+    const gate = createCameraBarcodePresentationGate();
+    confirm(gate, A, 0);
+    for (let time = 300; time < 60_000; time += 100) {
+      expect(gate.read(time % 400 === 0 ? A : B, time)).toBe(false);
+    }
+  });
+  it('ignores short misses, duplicate mirrored errors, and long time without frames', () => {
+    const gate = createCameraBarcodePresentationGate();
+    confirm(gate, A, 0);
+    gate.miss(300); gate.miss(400);
+    expect(gate.read(wrong, 500)).toBe(false);
+    for (let i = 0; i < 100; i++) gate.miss(20_000 + i % 50);
+    expect(gate.read(A, 20_100)).toBe(false);
+    for(let now=21_000;now<=21_400;now+=100)gate.miss(now);
+    expect(gate.read(A, 22_000)).toBe(false);
+  });
+  it('accepts the same barcode after sustained removal and a fresh confirmation', () => {
+    const gate = createCameraBarcodePresentationGate();
+    confirm(gate, A, 0);
+    for (let now = 300; now <= 1500; now += 100) gate.miss(now);
+    confirm(gate, A, 1600);
+    expect(gate.read(A, 1900)).toBe(false);
+  });
+  it('accepts a different product only after removal; a new stream also starts unlatched', () => {
+    const gate = createCameraBarcodePresentationGate();
+    confirm(gate, A, 0);
+    expect(gate.read(B, 300)).toBe(false);
+    for (let now = 400; now <= 1600; now += 100) gate.miss(now);
+    confirm(gate, B, 1700);
+    confirm(createCameraBarcodePresentationGate(), B, 0);
+    expect(gate.read('', 2000)).toBe(false);
+  });
+  it('does not confirm candidates separated by a long pause', () => {
+    const gate=createCameraBarcodePresentationGate();
+    expect(gate.read(A, 0)).toBe(false);
+    expect(gate.read(A, 100)).toBe(false);
+    confirm(gate, A, 1000);
+  });
+  it('does not rearm while physical scene remains despite prolonged autofocus misses or exposure changes', () => {
     let scene = barcodeScene;
     const gate = createCameraBarcodePresentationGate(() => scene);
-    expect(gate.read('123')).toBe(true);
-    for (let now=100; now <= 5000; now+=100) { gate.miss(now); gate.miss(now+1); }
-    expect(gate.read('123')).toBe(false);
-    // Camera auto exposure alone is not a new physical presentation.
+    confirm(gate, A, 0);
+    for (let now=300; now <= 5000; now+=100) { gate.miss(now); gate.miss(now+1); }
+    expect(gate.read(A, 5100)).toBe(false);
     scene = new Uint8Array(barcodeScene.map(n => n+20));
     for (let now=6000; now <= 10000; now+=100) gate.miss(now);
-    expect(gate.read('123')).toBe(false);
+    expect(gate.read(B, 10100)).toBe(false);
+    expect(gate.read(A, 10200)).toBe(false);
   });
-  it('requires sustained scene change and then accepts the same item once', () => {
+  it('requires sustained visual clearance and accepts the same item once', () => {
     let scene = barcodeScene;
     const gate = createCameraBarcodePresentationGate(() => scene);
-    expect(gate.read('123')).toBe(true);
+    confirm(gate, A, 0);
     scene = clearScene;
-    for(let now=100; now<=400; now+=100) gate.miss(now);
+    for(let now=300; now<=600; now+=100) gate.miss(now);
     scene = barcodeScene;
-    expect(gate.read('123')).toBe(false);
+    expect(gate.read(wrong, 700)).toBe(false);
+    expect(gate.read(A, 800)).toBe(false);
     scene = clearScene;
     for(let now=1000; now<=2000; now+=100) gate.miss(now);
     scene = barcodeScene;
-    expect(gate.read('123')).toBe(true);
-    expect(gate.read('123')).toBe(false);
-  });
-  it('does not count duplicate mirrored decoder errors as new frames', () => {
-    const gate = createCameraBarcodePresentationGate();
-    expect(gate.read('123')).toBe(true);
-    for(let now=100; now<=500; now+=100) { for(let j=0;j<20;j++) gate.miss(now+j); }
-    expect(gate.read('123')).toBe(false);
+    confirm(gate, A, 2100);
+    expect(gate.read(A, 2400)).toBe(false);
   });
 });

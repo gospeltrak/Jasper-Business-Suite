@@ -27,7 +27,9 @@ function mount() {
   });
   vm.runInContext(handlers + '\nglobalThis.scan = handlePurchaseScan; globalThis.add = handleAddToCart;', context);
   const gate = createCameraBarcodePresentationGate();
-  return { context, gate, scan: (code: string) => context.scan(code), frame: (code: string) => { if (gate.read(code)) context.scan(code); },
+  let now=0;
+  return { context, gate, scan: (code: string) => context.scan(code), frame: (code: string) => { now+=100; if (gate.read(code,now)) context.scan(code); },
+    miss: () => { now+=100; gate.miss(now); },
     flush: () => { while (pending.length) cart = pending.shift()!(cart); return cart; },
     feedback: () => feedback, search: () => search };
 }
@@ -42,9 +44,13 @@ describe('Purchases camera and cart', () => {
   });
   it('removes and re-presents the same item; distinct code and rapid scans count correctly', () => {
     const s = mount();
-    s.frame('001'); s.gate.miss(100); s.frame('001');
-    for (let i = 0; i < 12; i++) s.gate.miss(1000 + i * 100);
-    s.frame('001'); s.frame('002'); s.scan('clean-m');
+    for(let i=0; i<3; i++)s.frame('001');
+    for(let i=0; i<10; i++){s.frame('002');s.frame('unknown');s.frame('001');}
+    for (let i = 0; i < 13; i++) s.miss();
+    for(let i=0; i<3; i++)s.frame('001');
+    for (let i = 0; i < 13; i++) s.miss();
+    for(let i=0; i<3; i++)s.frame('002');
+    s.scan('clean-m');
     expect(s.flush().map(item => [item.product.id, item.qty])).toEqual([['1', 2], ['2', 2]]);
   });
   it('unknown or partial code never adds an item; no writes during save', () => {

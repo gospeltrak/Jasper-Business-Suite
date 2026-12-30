@@ -19,7 +19,8 @@ describe('Invoice and quotation camera scans',()=>{
   it('accepts one presentation and returns one sound outcome; ignores repeated held reads',()=>{
     const screen=mount(); const gate=createCameraBarcodePresentationGate();
     const outcomes=[];
-    for(let i=0;i<100;i++) if(gate.read('001')) outcomes.push(screen.scan('001'));
+    for(let i=0;i<3;i++) if(gate.read('001',i*100)) outcomes.push(screen.scan('001'));
+    for(let i=3;i<100;i++) { const code=i%2?'001':'unknown'; if(gate.read(code,i*100)) outcomes.push(screen.scan(code)); }
     expect(outcomes).toEqual(['added']);
     expect(screen.addDocumentProduct).toHaveBeenCalledExactlyOnceWith(screen.documentPickerProducts[0],1);
   });
