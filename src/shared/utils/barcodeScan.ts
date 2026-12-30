@@ -3,33 +3,106 @@ import type { LanguageType } from '../contexts/LanguageContext';
 
 export type PosBarcodeOutcome = 'added' | 'out-of-stock' | 'not-found' | 'channel-blocked';
 
-/** Accept a camera barcode once per presentation, never on a wall-clock timeout.
- * At 10 frames/sec, five consecutive misses over at least 350ms are evidence
- * that a barcode has left the decoding area; one blurred frame is not.
- * A successful read of any barcode cancels the miss sequence. This gate is
- * scoped to one camera stream, not to manual/HID scanner events.
- */
-export function createCameraBarcodePresentationGate() {
+export type BarcodeScanFeedback = 'added' | 'not-found' | 'ignored';
+
+/** Small in-memory luminance sample, never stored or sent to a server. */
+type CameraScene = Uint8Array;
+export function createBarcodeSceneSampler(getVideo: () => HTMLVideoElement | null, expanded: boolean): () => CameraScene | null {
+  let canvas: HTMLCanvasElement | null = null;
+  let context: CanvasRenderingContext2D | null = null;
+  return () => {
+    try {
+      const video = getVideo();
+      if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight || !video.clientWidth || !video.clientHeight) return null;
+      if (!canvas) {
+        canvas = document.createElement('canvas');
+        canvas.width = 24;
+        canvas.height = 16;
+        context = canvas.getContext('2d', { willReadFrequently: true });
+      }
+      if (!context) return null;
+      const box = getBarcodeScanBox(video.clientWidth, video.clientHeight, expanded);
+      const width = box.width * video.videoWidth / video.clientWidth;
+      const height = box.height * video.videoHeight / video.clientHeight;
+      context.drawImage(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2, width, height, 0, 0, 24, 16);
+      const rgba = context.getImageData(0, 0, 24, 16).data;
+      const scene = new Uint8Array(384);
+      for (let i = 0; i < scene.length; i++) scene[i] = (rgba[i * 4] * 77 + rgba[i * 4 + 1] * 150 + rgba[i * 4 + 2] * 29) >> 8;
+      return scene;
+    } catch { return null; }
+  };
+}
+
+/** Compare the broad shape of the scene, compensating for auto exposure. */
+function cameraSceneChanged(before: CameraScene, after: CameraScene): boolean {
+  if (!before.length || before.length !== after.length) return false;
+  let sumBefore = 0, sumAfter = 0;
+  for (let i = 0; i < before.length; i++) { sumBefore += before[i]; sumAfter += after[i]; }
+  const exposureShift = (sumAfter - sumBefore) / before.length;
+  let shapeDelta = 0;
+  for (let i = 0; i < before.length; i++) shapeDelta += Math.abs(after[i] - before[i] - exposureShift);
+  return shapeDelta / before.length + Math.abs(exposureShift) * 0.15 >= 15;
+}
+
+/** Accept one barcode per presentation, not per successful frame. A decoder
+ * miss alone can be autofocus or motion blur. Coalesce duplicate errors from
+ * the mirrored decoder, require sustained absence, and when the camera frame
+ * is available also require a sustained visual change before accepting the
+ * same barcode. A different barcode is accepted immediately. */
+export function createCameraBarcodePresentationGate(sampleScene?: () => CameraScene | null) {
   let heldCode: string | null = null;
+  let baseline: CameraScene | null = null;
   let consecutiveMisses = 0;
   let firstMissAt = 0;
-
+  let lastMissAt = -Infinity;
+  let lastSampleAt = -Infinity;
+  let sceneChangedAt: number | null = null;
+  let changedSamples = 0;
+  const resetMisses = () => {
+    consecutiveMisses = 0; firstMissAt = 0; lastMissAt = -Infinity;
+    lastSampleAt = -Infinity; sceneChangedAt = null; changedSamples = 0;
+  };
+  const frame = () => {
+    try { return sampleScene?.() ?? null; } catch { return null; }
+  };
   return {
     read(raw: string): boolean {
       const code = raw.trim();
       if (!code) return false;
-      consecutiveMisses = 0;
+      resetMisses();
       if (heldCode === code) return false;
       heldCode = code;
+      baseline = frame();
       return true;
     },
     miss(now: number): void {
-      if (heldCode === null) return;
+      if (heldCode === null || !Number.isFinite(now)) return;
+      // html5-qrcode may report both the normal and mirrored decode failure.
+      if (now - lastMissAt < 70) return;
+      if (now - lastMissAt > 500) resetMisses();
       if (consecutiveMisses === 0) firstMissAt = now;
+      lastMissAt = now;
       consecutiveMisses++;
-      if (consecutiveMisses >= 5 && now - firstMissAt >= 350) {
+      const elapsed = now - firstMissAt;
+      if (baseline && elapsed >= 300 && now - lastSampleAt >= 150) {
+        lastSampleAt = now;
+        const current = frame();
+        if (current && cameraSceneChanged(baseline, current)) {
+          if (sceneChangedAt === null) sceneChangedAt = now;
+          changedSamples++;
+        } else {
+          sceneChangedAt = null;
+          changedSamples = 0;
+        }
+      }
+      const visuallyCleared = baseline && sceneChangedAt !== null
+        && changedSamples >= 3 && now - sceneChangedAt >= 300;
+      // If pixels cannot be sampled, use a longer conservative empty interval.
+      const fallbackCleared = !baseline && elapsed >= 1100;
+      if (consecutiveMisses >= 8 && elapsed >= 700 && (visuallyCleared || fallbackCleared)) {
         heldCode = null;
-        consecutiveMisses = 0;
+        baseline = null;
+        resetMisses();
       }
     },
   };

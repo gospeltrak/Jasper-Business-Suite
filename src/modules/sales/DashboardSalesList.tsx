@@ -1340,11 +1340,12 @@ export default function DashboardSalesList({
     setDocWizardProductSearchQuery('');
   };
   const handleDocumentScan = (code: string) => {
-    if (!showNewDocModal || documentMutationPending || docWizardSelectedProductId || documentQuantityEditor !== null) return;
+    if (!showNewDocModal || documentMutationPending || docWizardSelectedProductId || documentQuantityEditor !== null) return 'ignored' as const;
     const product = findBarcodeProduct(documentPickerProducts, code);
-    if (!product) { setDocumentScanFeedback('Product not found: ' + code); return; }
+    if (!product || product.isVariationParent) { setDocumentScanFeedback('Product not found: ' + code); return 'not-found' as const; }
     addDocumentProduct(product, 1);
     setDocumentScanFeedback(product.name + ' added');
+    return 'added' as const;
   };
 
   const resetNewDocumentForm = () => {

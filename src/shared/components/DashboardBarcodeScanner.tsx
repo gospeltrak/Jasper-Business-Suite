@@ -2,12 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import { Product } from '../../types';
 import {
   Camera,
-  CheckCircle,
   X
 } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { useTranslation } from '../contexts/LanguageContext';
-import { createCameraBarcodePresentationGate, findBarcodeProduct, getBarcodeScanBox } from '../utils/barcodeScan';
+import { createCameraBarcodePresentationGate, createBarcodeSceneSampler, findBarcodeProduct, getBarcodeScanBox, type BarcodeScanFeedback } from '../utils/barcodeScan';
 
 type CameraErrorCode = 'permission' | 'not-found' | 'in-use' | 'generic';
 
@@ -22,6 +21,7 @@ type CameraErrorCode = 'permission' | 'not-found' | 'in-use' | 'generic';
 // through this single queue, regardless of which mount issued it, makes
 // that impossible.
 let cameraOpQueue: Promise<unknown> = Promise.resolve();
+let scannerAudioContext: AudioContext | null = null;
 function queueCameraOp<T>(op: () => Promise<T>): Promise<T> {
   const run = cameraOpQueue.then(op, op);
   cameraOpQueue = run.then(() => undefined, () => undefined);
@@ -32,7 +32,7 @@ interface DashboardBarcodeScannerProps {
   isOpen: boolean;
   onClose: () => void;
   products: Product[];
-  onScanSuccess: (scannedText: string, product: Product | null) => void;
+  onScanSuccess: (scannedText: string, product: Product | null) => void | BarcodeScanFeedback;
   /** Renders as a plain in-page panel instead of a fixed full-screen modal
    * overlay -- used by the POS screen so the real cart stays visible right
    * next to/below the scanner instead of being hidden behind a dialog. */
@@ -51,7 +51,6 @@ export default function DashboardBarcodeScanner({
 }: DashboardBarcodeScannerProps) {
   const { lang } = useTranslation();
   const [useBeep] = useState(true);
-  const [scanSuccessAnim, setScanSuccessAnim] = useState<string | null>(null);
   const [cameraErrorCode, setCameraErrorCode] = useState<CameraErrorCode | null>(null);
   const [cameraRetrying, setCameraRetrying] = useState(false);
 
@@ -59,32 +58,38 @@ export default function DashboardBarcodeScanner({
   const scannerContainerRef = useRef<HTMLDivElement>(null);
   const scanHandlersRef = useRef({ products, onScanSuccess });
   scanHandlersRef.current = { products, onScanSuccess };
-  const feedbackTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   // Set on unmount so a start() still awaiting the queue (or the camera
   // permission prompt) releases the camera immediately once it does get a
   // stream, instead of leaving it open after the user already closed.
   const closedRef = useRef(false);
 
-  // Web Audio BEEP generator
-  const playBeep = () => {
+  // Preserve the POS success and not-found tones for other scanner contexts.
+  const playBeep = (outcome: 'added' | 'not-found') => {
     if (!useBeep) return;
     try {
-      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const AC = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AC) return;
+      if (!scannerAudioContext || scannerAudioContext.state === 'closed') scannerAudioContext = new AC();
+      const audioCtx = scannerAudioContext;
+      if (!audioCtx) return;
       const oscillator = audioCtx.createOscillator();
       const gainNode = audioCtx.createGain();
+      const now = audioCtx.currentTime;
+      const success = outcome === 'added';
+      const duration = success ? 0.08 : 0.4;
       oscillator.connect(gainNode);
       gainNode.connect(audioCtx.destination);
-      oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(950, audioCtx.currentTime);
-      gainNode.gain.setValueAtTime(0.08, audioCtx.currentTime);
-      oscillator.start();
-      setTimeout(() => {
-        oscillator.stop();
-        audioCtx.close();
-      }, 100);
-    } catch (e) {
-      console.warn('Web Audio output failed', e);
-    }
+      oscillator.type = success ? 'sine' : 'triangle';
+      oscillator.frequency.setValueAtTime(success ? 800 : 200, now);
+      if (!success) oscillator.frequency.exponentialRampToValueAtTime(140, now + duration);
+      gainNode.gain.setValueAtTime(0, now);
+      gainNode.gain.linearRampToValueAtTime(success ? 0.5 : 0.4, now + 0.01);
+      gainNode.gain.linearRampToValueAtTime(0, now + duration);
+      oscillator.onended = () => { oscillator.disconnect(); gainNode.disconnect(); };
+      oscillator.start(now);
+      oscillator.stop(now + duration);
+      if (audioCtx.state === 'suspended') void audioCtx.resume().catch(() => {});
+    } catch { /* Audio is optional when the platform blocks playback. */ }
   };
 
   // Unified Trigger Logic (Camera, Manual, Hardware)
@@ -93,23 +98,12 @@ export default function DashboardBarcodeScanner({
     if (!trimmed || closedRef.current) return;
     const foundProduct = findBarcodeProduct(scanHandlersRef.current.products, trimmed);
 
-    // POS owns acceptance, stock feedback and its success/error sounds.
-    // Do not show a green success overlay before the cart accepts the item.
-    if (inline) {
-      scanHandlersRef.current.onScanSuccess(trimmed, foundProduct);
-      return;
-    }
-
-    setScanSuccessAnim(foundProduct ? foundProduct.name : `Barcode: ${trimmed}`);
-    playBeep();
-
-    const timer = setTimeout(() => {
-      feedbackTimersRef.current.delete(timer);
-      if (closedRef.current) return;
-      setScanSuccessAnim(null);
-      scanHandlersRef.current.onScanSuccess(trimmed, findBarcodeProduct(scanHandlersRef.current.products, trimmed));
-    }, 450);
-    feedbackTimersRef.current.add(timer);
+    // Inline POS owns its acceptance and exact success/warning/error sounds.
+    // Other inline carts return an explicit outcome so a rejected or ignored
+    // scan never plays a success sound. Product-form scans capture a code.
+    const outcome = scanHandlersRef.current.onScanSuccess(trimmed, foundProduct);
+    if (outcome === 'added' || outcome === 'not-found') playBeep(outcome);
+    else if (!inline && outcome !== 'ignored') playBeep('added');
   };
 
   // Camera Lifecycle
@@ -120,8 +114,6 @@ export default function DashboardBarcodeScanner({
     }
     return () => {
       closedRef.current = true;
-      feedbackTimersRef.current.forEach(timer => clearTimeout(timer));
-      feedbackTimersRef.current.clear();
       stopCamera();
     };
   }, [isOpen, inline]);
@@ -149,7 +141,7 @@ export default function DashboardBarcodeScanner({
   }, [isOpen, cameraErrorCode]);
 
   const startCamera = () => queueCameraOp(async () => {
-    if (closedRef.current) return;
+    if (closedRef.current || scannerRef.current?.isScanning) return;
     try {
       setCameraRetrying(true);
       setCameraErrorCode(null);
@@ -164,7 +156,8 @@ export default function DashboardBarcodeScanner({
       }
       const html5QrCode = new Html5Qrcode("reader");
       scannerRef.current = html5QrCode;
-      const presentation = createCameraBarcodePresentationGate();
+      const sampleScene = createBarcodeSceneSampler(() => scannerContainerRef.current?.querySelector('video') ?? null, inline);
+      const presentation = createCameraBarcodePresentationGate(sampleScene);
 
       const config = {
         fps: 10,
@@ -291,19 +284,14 @@ export default function DashboardBarcodeScanner({
               <X className="w-4 h-4" />
             </button>
 
-            {scanSuccessAnim && (
-              <div className="absolute inset-0 z-20 bg-emerald-500/90 flex flex-col items-center justify-center text-white p-4 text-center animate-fade-in">
-                <CheckCircle className="w-9 h-9 text-white animate-bounce mb-1.5" />
-                <p className="text-[11px] text-emerald-50 tracking-wider font-mono truncate max-w-full">
-                  {scanSuccessAnim}
-                </p>
-              </div>
-            )}
+            {/* The decoder changes its corner colours on every read/miss.
+                Keep the guide visually neutral rather than flashing green. */}
+            <style>{'.orvix-camera-reader #qr-shaded-region > div { background-color: #fff !important; transition: none !important; animation: none !important; }'}</style>
 
             <div
               id="reader"
               ref={scannerContainerRef}
-              className="absolute inset-0 w-full h-full [&_video]:absolute [&_video]:inset-0 [&_video]:w-full [&_video]:h-full [&_video]:object-cover"
+              className="orvix-camera-reader absolute inset-0 w-full h-full [&_video]:absolute [&_video]:inset-0 [&_video]:w-full [&_video]:h-full [&_video]:object-cover"
             />
 
             {errorCopy && (
@@ -341,7 +329,7 @@ export default function DashboardBarcodeScanner({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm animate-fade-in font-sans">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm font-sans">
       <div className="relative bg-white border border-slate-200 rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
         {content}
       </div>

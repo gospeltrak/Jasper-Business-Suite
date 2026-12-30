@@ -92,7 +92,7 @@ describe('camera barcode presentation (not a timed debounce)', () => {
   it('accepts the same barcode again only after evidence of leaving the camera', () => {
     const gate = createCameraBarcodePresentationGate();
     expect(gate.read('123')).toBe(true);
-    for (let time = 100; time <= 500; time += 100) gate.miss(time);
+    for (let time = 100; time <= 1200; time += 100) gate.miss(time);
     expect(gate.read('123')).toBe(true);
     expect(gate.read('123')).toBe(false);
   });
@@ -104,5 +104,42 @@ describe('camera barcode presentation (not a timed debounce)', () => {
     expect(gate.read('456')).toBe(false);
     expect(createCameraBarcodePresentationGate().read('456')).toBe(true);
     expect(gate.read('')).toBe(false);
+  });
+});
+
+
+describe('steady barcode camera presentation', () => {
+  const barcodeScene = new Uint8Array(Array.from({length:384}, (_, i) => i % 8 < 4 ? 40 : 210));
+  const clearScene = new Uint8Array(384).fill(125);
+  it('does not rearm while the same physical scene remains, despite prolonged autofocus misses', () => {
+    let scene = barcodeScene;
+    const gate = createCameraBarcodePresentationGate(() => scene);
+    expect(gate.read('123')).toBe(true);
+    for (let now=100; now <= 5000; now+=100) { gate.miss(now); gate.miss(now+1); }
+    expect(gate.read('123')).toBe(false);
+    // Camera auto exposure alone is not a new physical presentation.
+    scene = new Uint8Array(barcodeScene.map(n => n+20));
+    for (let now=6000; now <= 10000; now+=100) gate.miss(now);
+    expect(gate.read('123')).toBe(false);
+  });
+  it('requires sustained scene change and then accepts the same item once', () => {
+    let scene = barcodeScene;
+    const gate = createCameraBarcodePresentationGate(() => scene);
+    expect(gate.read('123')).toBe(true);
+    scene = clearScene;
+    for(let now=100; now<=400; now+=100) gate.miss(now);
+    scene = barcodeScene;
+    expect(gate.read('123')).toBe(false);
+    scene = clearScene;
+    for(let now=1000; now<=2000; now+=100) gate.miss(now);
+    scene = barcodeScene;
+    expect(gate.read('123')).toBe(true);
+    expect(gate.read('123')).toBe(false);
+  });
+  it('does not count duplicate mirrored decoder errors as new frames', () => {
+    const gate = createCameraBarcodePresentationGate();
+    expect(gate.read('123')).toBe(true);
+    for(let now=100; now<=500; now+=100) { for(let j=0;j<20;j++) gate.miss(now+j); }
+    expect(gate.read('123')).toBe(false);
   });
 });

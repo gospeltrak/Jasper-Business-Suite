@@ -749,15 +749,16 @@ export default function DashboardPurchases({
   };
 
   const handlePurchaseScan = (code: string) => {
-    if (purchaseSaveInFlightRef.current || quantityEditorProductId !== null) return;
+    if (purchaseSaveInFlightRef.current || quantityEditorProductId !== null) return 'ignored' as const;
     const product = findBarcodeProduct(products.filter(p => !p.isVariationParent), code);
     if (!product) {
       setPurchaseScanFeedback({ type: 'error', text: `Product not found: ${code}` });
-      return;
+      return 'not-found' as const;
     }
     handleAddToCart(product);
     setSearchTerm('');
     setPurchaseScanFeedback({ type: 'success', text: `${product.name} added` });
+    return 'added' as const;
   };
 
   const handleUpdateQty = (productId: string, val: number) => {

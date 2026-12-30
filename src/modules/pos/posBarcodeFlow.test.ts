@@ -62,6 +62,7 @@ async function mountDecoder(stock = 10) {
     Html5Qrcode: Decoder,
     queueCameraOp: (op: () => Promise<void>) => op(),
     createCameraBarcodePresentationGate,
+    createBarcodeSceneSampler: () => () => null,
     getBarcodeScanBox,
     performance: { now: () => now },
     setCameraRetrying: vi.fn(),
@@ -97,7 +98,7 @@ describe('POS camera/barcode cart integration', () => {
     read('0012345678905');
     read('0012345678905', 10_000); // elapsed wall time is not removal
     expect(screen.cartRef.current[0].qty).toBe(1);
-    for (let frame = 0; frame < 5; frame++) miss();
+    for (let frame = 0; frame < 12; frame++) miss();
     for (let frame = 0; frame < 20; frame++) read('0012345678905');
     expect(screen.cartRef.current[0].qty).toBe(2);
     expect(screen.playCartSuccessBeepAfterPaint).toHaveBeenCalledTimes(2);
@@ -189,5 +190,40 @@ describe('POS camera/barcode cart integration', () => {
     screen.closedRef.current = true;
     screen.acceptedScan('0012345678905');
     expect(screen.addScanToast).toHaveBeenCalledTimes(2);
+  });
+});
+
+
+describe('calm camera feedback across scan contexts', () => {
+  it('keeps POS as the only owner of its success sound', () => {
+    const screen = mount();
+    screen.acceptedScan('0012345678905');
+    expect(screen.playCartSuccessBeepAfterPaint).toHaveBeenCalledTimes(1);
+    expect(screen.playBeep).not.toHaveBeenCalled();
+  });
+  it('plays a single outcome sound for other inline carts, never for ignored scans', () => {
+    const screen = mount();
+    screen.scanHandlersRef.current.onScanSuccess = vi.fn()
+      .mockReturnValueOnce('added').mockReturnValueOnce('not-found').mockReturnValueOnce('ignored');
+    screen.acceptedScan('0012345678905');
+    screen.acceptedScan('unknown');
+    screen.acceptedScan('ignored');
+    expect(screen.playBeep.mock.calls).toEqual([['added'],['not-found']]);
+  });
+  it('captures a product-form barcode immediately without flashing or a delayed callback', () => {
+    const screen = mount();
+    screen.inline = false;
+    screen.scanHandlersRef.current.onScanSuccess = vi.fn();
+    screen.acceptedScan('0012345678905');
+    expect(screen.scanHandlersRef.current.onScanSuccess).toHaveBeenCalledTimes(1);
+    expect(screen.playBeep).toHaveBeenCalledExactlyOnceWith('added');
+    expect(scanner).not.toMatch(/scanSuccessAnim|animate-bounce|bg-emerald-500\/90/);
+    expect(scanner).toContain('#qr-shaded-region > div { background-color: #fff !important');
+  });
+  it('retains the same running camera stream when start is requested again', async () => {
+    const {screen, streams} = await mountDecoder();
+    await screen.openCamera();
+    expect(streams).toHaveLength(1);
+    expect(streams[0].stop).not.toHaveBeenCalled();
   });
 });

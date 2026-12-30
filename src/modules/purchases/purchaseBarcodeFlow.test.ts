@@ -43,21 +43,21 @@ describe('Purchases camera and cart', () => {
   it('removes and re-presents the same item; distinct code and rapid scans count correctly', () => {
     const s = mount();
     s.frame('001'); s.gate.miss(100); s.frame('001');
-    for (let i = 0; i < 5; i++) s.gate.miss(1000 + i * 100);
+    for (let i = 0; i < 12; i++) s.gate.miss(1000 + i * 100);
     s.frame('001'); s.frame('002'); s.scan('clean-m');
     expect(s.flush().map(item => [item.product.id, item.qty])).toEqual([['1', 2], ['2', 2]]);
   });
   it('unknown or partial code never adds an item; no writes during save', () => {
     const s = mount();
-    s.scan('0'); expect(s.feedback().type).toBe('error');
+    expect(s.scan('0')).toBe('not-found'); expect(s.feedback().type).toBe('error');
     expect(s.flush()).toHaveLength(0);
     s.context.purchaseSaveInFlightRef.current = true;
-    s.scan('001'); expect(s.flush()).toHaveLength(0);
+    expect(s.scan('001')).toBe('ignored'); expect(s.flush()).toHaveLength(0);
   });
   it('does not scan while a quantity dialog is open', () => {
     const s = mount();
     s.context.quantityEditorProductId = '1';
-    s.scan('001'); expect(s.flush()).toHaveLength(0);
+    expect(s.scan('001')).toBe('ignored'); expect(s.flush()).toHaveLength(0);
     s.context.quantityEditorProductId = null;
     s.scan('001'); expect(s.flush()[0].qty).toBe(1);
   });

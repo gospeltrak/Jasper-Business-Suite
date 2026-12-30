@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import type { Product } from '../../types';
+import type { BarcodeScanFeedback } from '../utils/barcodeScan';
 
 // The camera/QR library is not needed to browse products or complete a sale.
 // Fetch it only when someone explicitly opens the scanner.
@@ -9,7 +10,7 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   products: Product[];
-  onScanSuccess: (scannedText: string, product: Product | null) => void;
+  onScanSuccess: (scannedText: string, product: Product | null) => void | BarcodeScanFeedback;
   inline?: boolean;
   compact?: boolean;
 }
