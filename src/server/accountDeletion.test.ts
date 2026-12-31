@@ -34,7 +34,7 @@ describe('deletion authorization',()=>{
     grant select on users,subscriber_source_tracking to service_role;
     insert into users values ('${a}','${ta}','${ta}','business_user','Admin',null,true,false),('${b}','${tb}','${tb}','business_user','Admin',null,true,false),('${staff}','${ta}','${ta}','business_staff','Admin',null,true,false),('${admin}',null,null,'super_admin','SuperAdmin',null,true,true);
     insert into subscriber_source_tracking values ('${a}','${ta}','business_registration'),('${b}','${tb}','business_registration');`);
-   await db.exec(readFileSync('supabase/migrations/20261230090000_orvix_account_deletion_requests.sql','utf8'));
+   await db.exec(readFileSync('supabase/migrations/20261231064821_orvix_account_deletion_requests.sql','utf8'));
    const insert=(u:string,t:string,scope:string)=>db.query('insert into orvix_account_deletion_requests(requester_user_id,tenant_id,scope,last_actor_user_id) values($1,$2,$3,$1) returning id',[u,t,scope]);
    await db.exec('set role authenticated');await expect(insert(a,ta,'business_closure')).rejects.toThrow();await expect(db.query('select * from orvix_account_deletion_requests')).rejects.toThrow();
    await db.exec('reset role; set role service_role');

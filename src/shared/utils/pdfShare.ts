@@ -155,7 +155,7 @@ type ReceiptLabelKey =
 
 const RECEIPT_LABELS: Record<ReceiptLabelKey, { en: string; sw: string }> = {
   a4Receipt: { en: 'A4 RECEIPT', sw: 'RISITI A4' },
-  posReceipt: { en: 'POS RECEIPT', sw: 'RISITI YA POS' },
+  posReceipt: { en: 'SALES RECEIPT', sw: 'RISITI YA MAUZO' },
   no: { en: 'No', sw: 'Na' },
   date: { en: 'Date', sw: 'Tarehe' },
   preparedBy: { en: 'Prepared by', sw: 'Imeandaliwa na' },
@@ -383,7 +383,7 @@ function drawPosReceipt(pdf: jsPDF, data: ReceiptData, width: number): number {
   y += 12;
 
   const originalTitle = data.documentTitle;
-  const title = (lang === 'sw' && originalTitle?.trim().toLowerCase() === 'pos receipt'
+  const title = (['pos receipt', 'sales receipt'].includes(originalTitle?.trim().toLowerCase() || '')
     ? L('posReceipt') : (originalTitle || L('posReceipt'))).toUpperCase();
   center(title, y, { size: 8.5, bold: true });
   y += 12;

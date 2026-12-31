@@ -39,6 +39,7 @@ describe('Swahili POS receipts, Sales reprints and PDF terminology', () => {
   });
 
   it('retains the original English wording on English receipts', () => {
+    expect(posReceiptLabel('title','en')).toBe('Sales Receipt');
     expect(posReceiptLabel('mode','en')).toBe('Mode');
     expect(posReceiptPaymentMode('Cash','en')).toBe('Cash');
     expect(posReceiptWalkInCustomer('Walk-In Customer','en')).toBe('Walk-In Customer');

@@ -11,7 +11,7 @@ export type PosReceiptLabel =
   | 'mode' | 'amount' | 'change' | 'thankYou' | 'poweredBy';
 
 const LABELS: Record<PosReceiptLabel, Record<PosReceiptLanguage, string>> = {
-  title: { en: 'POS Receipt', sw: 'Risiti ya Mauzo' },
+  title: { en: 'Sales Receipt', sw: 'Risiti ya Mauzo' },
   invoiceNo: { en: 'Invoice No', sw: 'Namba ya Ankara' },
   date: { en: 'Date', sw: 'Tarehe' },
   time: { en: 'Time', sw: 'Wakati' },
