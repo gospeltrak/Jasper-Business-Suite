@@ -21,6 +21,7 @@ interface DashboardSettingsProps {
   systemSettings: SystemSettings;
   onSaveSettings: (settings: SystemSettings) => void | Promise<boolean>;
   subscriptionStatus?: any;
+  onRequestDeletion?: () => void;
   onTriggerUpgrade?: (limitType: 'products' | 'stores' | 'staff' | 'expired') => void;
   sales?: Sale[];
   expenses?: Expense[];
@@ -105,6 +106,7 @@ export default function DashboardSettings({
   onSaveSettings,
   subscriptionStatus,
   onTriggerUpgrade,
+  onRequestDeletion,
   sales = [],
   expenses = [],
   deliveries = [],
@@ -777,6 +779,7 @@ export default function DashboardSettings({
       onChangeCapture={markSettingsDraftChanged}
     >
       
+      {onRequestDeletion && <button type="button" onClick={onRequestDeletion} className="inline-flex text-sm text-slate-600 hover:underline">Delete Account</button>}
       {/* Title Header with descriptive details */}
       <div className="hidden xl:block bg-white rounded-2xl md:rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="p-4 sm:p-5 lg:p-6 flex flex-col xl:flex-row xl:items-start xl:justify-between gap-5">

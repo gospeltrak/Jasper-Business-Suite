@@ -19,6 +19,7 @@ const LandingPage = lazyWithReload('LandingPage', loadLandingPage);
 if (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-orvix-public-landing')) {
   void loadLandingPage().catch(() => undefined);
 }
+const AccountDeletionPage = lazyWithReload('AccountDeletionPage', () => import('./modules/account-deletion/AccountDeletionPage'));
 const LoginPage = lazyWithReload('LoginPage', () => import('./modules/auth/LoginPage'));
 const Dashboard = lazyWithReload('Dashboard', () => import('./components/Dashboard'));
 const AffiliatePortal = lazyWithReload('AffiliatePortal', () => import('./modules/affiliate/components/AffiliatePortal'));
@@ -317,6 +318,7 @@ export default function App() {
     if (sessionUser.role === 'SuperAdmin' || sessionUser.isSaaSStaff) return '/dashboard';
     if (sessionUser.role === 'Partner' || sessionUser.portal_role === 'partner') return '/partner';
     if (sessionUser.role === 'Affiliate' || sessionUser.portal_role === 'affiliate') return '/affiliate';
+    if (window.location.pathname === '/login' && new URLSearchParams(window.location.search).get('return') === 'account-deletion') return '/account-deletion';
     if (sessionUser.isProAccount) return '/pro';
     return '/dashboard';
   };
@@ -729,6 +731,7 @@ export default function App() {
 
   // Dynamic Component switcher based on pathname
   const renderRoute = () => {
+    if (currentPath === '/account-deletion' && !isRecoveringPassword) return <AccountDeletionPage onNavigate={navigateTo} />;
     if (tenantDomainContext.kind === 'loading') {
       return staticWorkspaceLoader();
     }
@@ -966,7 +969,7 @@ export default function App() {
     const isDashboard = isDashboardRoute(currentPath);
 
     // These are full web pages that must scroll freely (not native-app locked)
-    const isScrollablePage = currentPath === '/'
+    const isScrollablePage = currentPath === '/account-deletion' || currentPath === '/'
       || currentPath === '/login'
       || currentPath.startsWith('/affiliate')
       || currentPath.startsWith('/partner')

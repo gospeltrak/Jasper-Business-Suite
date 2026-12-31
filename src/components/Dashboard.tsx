@@ -3918,6 +3918,9 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
                           <SettingsIcon className="w-4 h-4 text-slate-400" />
                           <span className="font-semibold">Settings</span>
                         </button>
+                        {!user.isSaaSStaff && user.role !== 'SuperAdmin' && (
+                          <button type="button" onClick={() => { setShowUserMenu(false); onNavigate('/account-deletion'); }} className="w-full text-left px-4 py-2.5 text-sm text-slate-700 dark:text-slate-300">Account deletion</button>
+                        )}
                         <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
                         <button
                           type="button"
@@ -4672,6 +4675,7 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
               activeTenant={activeTenant}
               systemSettings={systemSettings}
               initialSubTab={settingsInitialSubTab}
+              onRequestDeletion={() => onNavigate('/account-deletion')}
               onSaveSettings={(updated) => {
                 if (blockOfflineBusinessWrite('settings save')) return Promise.resolve(false);
                 // Report alert preferences need the actual database outcome, not
@@ -4964,6 +4968,9 @@ function DashboardContent({ user, onLogout, onNavigate, isDark = false, onToggle
               </div>
             </div>
 
+            {!user.isSaaSStaff && user.role !== 'SuperAdmin' && <div className="px-5 mt-4">
+              <button type="button" onClick={() => { setMoreMenuOpen(false); onNavigate('/account-deletion'); }} className="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-sm font-semibold text-left">Account deletion <ChevronRight className="w-4 h-4 text-slate-400" /></button>
+            </div>}
             {/* Logout */}
             <div className="px-5 mt-4">
               <button

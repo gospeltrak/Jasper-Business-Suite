@@ -22,6 +22,7 @@ import { mountNativeOfflineRoutes, readNativeOfflinePilotScope } from './src/ser
 import { assertSafePrismaConnectionUrls, getPrismaClient, isPrismaConfigured } from './src/server/prisma.js';
 import { processWorkspaceNormalizationQueue } from './src/server/workspaceNormalizationWorker.js';
 import { sendTelegramAlert } from './src/server/telegramAlerts.js';
+import { mountAccountDeletionRoutes } from './src/server/accountDeletion.js';
 import { resetExistingStaffPassword } from './src/server/staffPasswordReset.js';
 
 dotenv.config();
@@ -1685,6 +1686,11 @@ export async function createApp(options: { serveClient?: boolean } = {}) {
   // Deny unauthenticated requests to the new read-only Security Center
   // before a missing Preview auth configuration can produce a server error.
   // Authenticated requests still pass through the full Super Admin middleware.
+  app.use('/api/super-admin/account-deletion', (req, res, next) => {
+    if (!getBearerToken(req)) return platformAdminError(res, Object.assign(new Error('Authentication required'), { status: 401 }));
+    return next();
+  });
+
   app.use('/api/super-admin/security/summary', (req, res, next) => {
     if (req.method === 'GET' && !getBearerToken(req)) {
       return platformAdminError(res, Object.assign(new Error('Authentication required'), { status: 401 }));
@@ -1704,6 +1710,8 @@ export async function createApp(options: { serveClient?: boolean } = {}) {
       return platformAdminError(res, error);
     }
   });
+
+  mountAccountDeletionRoutes(app, { db:()=>supabaseAdmin, token:getBearerToken, admin:requirePlatformAdmin, aal:readVerifiedTokenAal, limit:(prefix,max)=>rateLimit({windowMs:60_000,max,prefix}) });
 
   // Supabase Database Verification Route
   app.get('/api/db/test', async (req, res) => {
@@ -6102,7 +6110,7 @@ Your output must be in JSON matching the specified Response Schema exactly. All 
         ['/401', 401], ['/403', 403], ['/404', 404], ['/500', 500],
       ]).get(req.path);
       const knownAppPath = req.path === '/'
-        || ['/login', '/pro', '/tools', '/admin', '/dashboard', '/sales', '/sales-list', '/reports', '/pos', '/products', '/settings'].includes(req.path)
+        || ['/account-deletion', '/login', '/pro', '/tools', '/admin', '/dashboard', '/sales', '/sales-list', '/reports', '/pos', '/products', '/settings'].includes(req.path)
         || ['/login/', '/dashboard/', '/affiliate', '/partner'].some(prefix => req.path.startsWith(prefix));
       res.status(explicitErrorStatus || (knownAppPath ? 200 : 404)).type('html').send(appShellHtml);
     });

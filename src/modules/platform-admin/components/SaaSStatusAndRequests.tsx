@@ -1,3 +1,4 @@
+import AdminDeletionRequests from '../../account-deletion/AdminDeletionRequests';
 import { useState, useEffect, useCallback, useRef } from "react";
 import { ShieldAlert, CheckCircle, XCircle, Gift, Search, RefreshCw, FileText, User, AlertCircle, Bell, Check, type LucideIcon } from "lucide-react";
 import { getSecureDataBridgeClient } from '../../../shared/dataBridge/secureDataBridge';
@@ -46,9 +47,10 @@ interface NamedRecipient {
   name: string;
 }
 
-type StatusSection = 'approvals' | 'emergency' | 'select-tenants' | 'grant' | 'notify';
+type StatusSection = 'account-deletion' | 'approvals' | 'emergency' | 'select-tenants' | 'grant' | 'notify';
 
 const STATUS_SECTIONS: ReadonlyArray<{ id: StatusSection; label: string; icon: LucideIcon }> = [
+  { id: 'account-deletion', label: 'Account deletion', icon: FileText },
   { id: 'approvals', label: 'Payment Approvals', icon: FileText },
   { id: 'emergency', label: 'Emergency Override', icon: ShieldAlert },
   { id: 'select-tenants', label: 'Select Tenants', icon: User },
@@ -757,6 +759,7 @@ export default function SaaSStatusAndRequests() {
         })}
       </div>
 
+      {activeSection === 'account-deletion' && <AdminDeletionRequests />}
       {activeSection === 'approvals' && (
         <div className="space-y-4">
       {/* Filter tabs */}
